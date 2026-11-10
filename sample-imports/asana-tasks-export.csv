@@ -1,0 +1,6 @@
+"Task ID","Created At","Completed At","Last Modified","Name","Section/Column","Assignee","Due Date","Tags","Notes"
+"1201","2026-10-15","","2026-11-01","Refactor GraphQL schema to REST endpoints","In Progress","Sarah Connor","2026-11-14","api, backend","Consolidate client queries into lightweight Next.js route handlers."
+"1202","2026-10-16","","2026-11-02","Conduct user usability testing interviews","To Do","Alex Rivera","2026-11-22","ux, research","Record 5 customer interviews testing the board view dragging experience."
+"1203","2026-10-18","2026-10-25","2026-10-25","Optimize SVG icon assets and bundle size","Complete","David Miller","2026-10-25","frontend, performance","Replace heavy icon packages with lucide-react tree-shaken imports."
+"1204","2026-10-20","","2026-11-03","Setup end-to-end Cypress test coverage","In Review","Elena Rostova","2026-11-17","qa, testing","Automate core workflows: project creation, task drag-and-drop, and calendar sync."
+

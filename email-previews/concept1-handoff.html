@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Concept 1 — The Handoff</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #e5e7eb; display: flex; justify-content: center; padding: 40px 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  .canvas { width: 600px; background: #F0F2F5; position: relative; overflow: hidden; }
+
+  .blue-header {
+    position: relative;
+    width: 600px;
+    height: 280px;
+    background: #2563EB;
+    clip-path: polygon(0 0, 100% 0, 100% 78%, 0 100%);
+  }
+  .speed-lines {
+    position: absolute; inset: 0; overflow: hidden;
+  }
+  .speed-lines span {
+    position: absolute; height: 1px; background: rgba(255,255,255,0.12);
+    transform: rotate(-8deg); transform-origin: left center;
+  }
+
+  .logo {
+    position: absolute; top: 32px; left: 32px; z-index: 2;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .logo svg { height: 24px; }
+
+  .header-text {
+    position: absolute; top: 90px; left: 32px; right: 32px; z-index: 2;
+  }
+  .header-text h1 { font-size: 28px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+  .header-text p { font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 8px; }
+
+  .otp-card {
+    position: relative; z-index: 3;
+    width: 536px; margin: -80px auto 0;
+    background: #fff; border-radius: 12px;
+    padding: 28px 20px; text-align: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  }
+  .otp-card .label { font-size: 11px; font-weight: 600; color: #6B6B6B; text-transform: uppercase; letter-spacing: 2px; }
+  .otp-card .code { font-size: 40px; font-weight: 700; color: #0A0A0A; letter-spacing: 10px; margin-top: 12px; font-family: 'Courier New', monospace; }
+
+  .body-text { text-align: center; padding: 40px 40px 0; }
+  .body-text p { font-size: 13px; color: #6B6B6B; line-height: 1.6; }
+
+  .footer { padding: 48px 40px 36px; }
+  .footer .line { height: 1px; background: #E5E7EB; }
+  .footer p { font-size: 12px; color: #9CA3AF; margin-top: 24px; }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="blue-header">
+      <div class="speed-lines">
+        <span style="top:40px; left:-20px; width:300px;"></span>
+        <span style="top:80px; left:100px; width:250px;"></span>
+        <span style="top:130px; left:200px; width:200px;"></span>
+        <span style="top:180px; left:50px; width:350px;"></span>
+        <span style="top:220px; left:300px; width:180px;"></span>
+      </div>
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="height:24px;width:auto;">
+          <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="#fff"/>
+        </svg>
+        <span style="color:#fff; font-size:20px; font-weight:700; font-style:italic; letter-spacing:-0.5px;">relay</span>
+      </div>
+      <div class="header-text">
+        <h1>Verify your email</h1>
+        <p>One step left to start moving work forward.</p>
+      </div>
+    </div>
+
+    <div class="otp-card">
+      <div class="label">Your verification code</div>
+      <div class="code">482917</div>
+    </div>
+
+    <div class="body-text">
+      <p>This code expires in <strong style="color:#0A0A0A;">10 minutes</strong>. If you didn't create a Relay account,<br/>you can safely ignore this email.</p>
+    </div>
+
+    <div class="footer">
+      <div class="line"></div>
+      <p>Relay — Keep work moving.</p>
+    </div>
+  </div>
+</body>
+</html>

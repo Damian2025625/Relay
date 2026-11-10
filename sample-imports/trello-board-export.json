@@ -1,0 +1,153 @@
+{
+  "id": "6724a1b0987654321fedcba0",
+  "name": "Mobile App Launch Sprint",
+  "desc": "Sprint planning board for the upcoming Q4 Mobile App release.",
+  "closed": false,
+  "lists": [
+    {
+      "id": "list_backlog",
+      "name": "Backlog",
+      "closed": false,
+      "pos": 1
+    },
+    {
+      "id": "list_dev",
+      "name": "In Development",
+      "closed": false,
+      "pos": 2
+    },
+    {
+      "id": "list_review",
+      "name": "Code Review",
+      "closed": false,
+      "pos": 3
+    },
+    {
+      "id": "list_done",
+      "name": "Done",
+      "closed": false,
+      "pos": 4
+    }
+  ],
+  "labels": [
+    { "id": "lbl_frontend", "name": "Frontend", "color": "blue" },
+    { "id": "lbl_backend", "name": "Backend", "color": "green" },
+    { "id": "lbl_design", "name": "UI/UX", "color": "purple" },
+    { "id": "lbl_bug", "name": "Bug", "color": "red" },
+    { "id": "lbl_marketing", "name": "Marketing", "color": "orange" }
+  ],
+  "checklists": [
+    {
+      "id": "chk_auth",
+      "name": "Auth Verification Checklist",
+      "checkItems": [
+        { "id": "ci_1", "name": "Setup OAuth 2.0 Google Provider", "state": "complete" },
+        { "id": "ci_2", "name": "Implement JWT refresh token rotation", "state": "complete" },
+        { "id": "ci_3", "name": "Add rate limiter on /api/auth/login", "state": "incomplete" }
+      ]
+    },
+    {
+      "id": "chk_onboarding",
+      "name": "Onboarding Steps",
+      "checkItems": [
+        { "id": "ci_4", "name": "Create welcome carousel screens", "state": "complete" },
+        { "id": "ci_5", "name": "Add push notifications permission prompt", "state": "incomplete" },
+        { "id": "ci_6", "name": "Sync avatar upload with S3 / CDN", "state": "incomplete" }
+      ]
+    },
+    {
+      "id": "chk_store",
+      "name": "App Store Submission",
+      "checkItems": [
+        { "id": "ci_7", "name": "Generate 6.5 inch iOS screenshots", "state": "incomplete" },
+        { "id": "ci_8", "name": "Draft privacy disclosure statement", "state": "complete" }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "card_1",
+      "name": "Implement Secure Biometric & OAuth Authentication",
+      "desc": "Allow users to authenticate via Google OAuth or Apple FaceID on mobile devices.",
+      "idList": "list_dev",
+      "closed": false,
+      "pos": 1,
+      "due": "2026-11-15T18:00:00.000Z",
+      "idChecklists": ["chk_auth"],
+      "labels": [
+        { "name": "Backend", "color": "green" },
+        { "name": "Security", "color": "red" }
+      ]
+    },
+    {
+      "id": "card_2",
+      "name": "Redesign Mobile Onboarding & Welcome Flow",
+      "desc": "Streamline new user onboarding from 6 steps down to 3 quick interactive steps.",
+      "idList": "list_dev",
+      "closed": false,
+      "pos": 2,
+      "due": "2026-11-18T12:00:00.000Z",
+      "idChecklists": ["chk_onboarding"],
+      "labels": [
+        { "name": "Frontend", "color": "blue" },
+        { "name": "UI/UX", "color": "purple" }
+      ]
+    },
+    {
+      "id": "card_3",
+      "name": "Push Notifications & Real-Time Sync",
+      "desc": "Integrate Pusher channels with mobile background sync worker.",
+      "idList": "list_backlog",
+      "closed": false,
+      "pos": 1,
+      "due": "2026-11-25T17:00:00.000Z",
+      "idChecklists": [],
+      "labels": [
+        { "name": "Backend", "color": "green" }
+      ]
+    },
+    {
+      "id": "card_4",
+      "name": "Fix Memory Leak in Task Calendar Grid",
+      "desc": "Investigate unmounted listener retained when switching months rapidly.",
+      "idList": "list_review",
+      "closed": false,
+      "pos": 1,
+      "due": "2026-11-08T15:00:00.000Z",
+      "idChecklists": [],
+      "labels": [
+        { "name": "Bug", "color": "red" },
+        { "name": "Frontend", "color": "blue" }
+      ]
+    },
+    {
+      "id": "card_5",
+      "name": "Prepare App Store & Google Play Release Assets",
+      "desc": "Collect screenshots, promotional graphics, and localized descriptions.",
+      "idList": "list_backlog",
+      "closed": false,
+      "pos": 2,
+      "due": "2026-11-28T20:00:00.000Z",
+      "idChecklists": ["chk_store"],
+      "labels": [
+        { "name": "Marketing", "color": "orange" },
+        { "name": "UI/UX", "color": "purple" }
+      ]
+    },
+    {
+      "id": "card_6",
+      "name": "Migrate Database to Multi-Region Read Replicas",
+      "desc": "Ensure sub-50ms query latency for European and Asian mobile users.",
+      "idList": "list_done",
+      "closed": false,
+      "pos": 1,
+      "due": "2026-10-31T23:59:59.000Z",
+      "idChecklists": [],
+      "labels": [
+        { "name": "Backend", "color": "green" },
+        { "name": "Infrastructure", "color": "blue" }
+      ]
+    }
+  ]
+}
+
