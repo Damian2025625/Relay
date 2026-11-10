@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
   CheckSquare,
+  BarChart3,
   FolderKanban,
   Users,
   Inbox,
@@ -30,6 +31,7 @@ import { subscribeChannel } from "@/lib/realtime-client";
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/tasks", label: "My Tasks", icon: CheckSquare },
+  { href: "/dashboard/reports", label: "Reports", icon: BarChart3 },
   { href: "/dashboard/forms", label: "Forms", icon: ClipboardList },
   { href: "/dashboard/notes", label: "Notes", icon: FileText },
 ];
