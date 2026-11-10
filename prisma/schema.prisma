@@ -312,6 +312,15 @@ model Task {
   timeEntries TimeEntry[]
   customValues TaskCustomValue[]
   calendarLink CalendarEventLink?
+
+  // Task had no indexes at all. Board loads filter on boardId (40+ call
+  // sites) and order by position; the reminder and digest crons scan
+  // dueDate across every task; column/assignee filters are equally hot.
+  @@index([boardId])
+  @@index([boardId, position])
+  @@index([columnId])
+  @@index([assigneeId])
+  @@index([dueDate])
 }
 
 model Subtask {
