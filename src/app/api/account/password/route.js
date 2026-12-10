@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { getSession, revokeOtherSessions } from "@/lib/auth";
 
 export async function POST(request) {
   try {
@@ -44,6 +44,12 @@ export async function POST(request) {
       where: { id: user.id },
       data: { password: hashed },
     });
+
+    // Revoke all other sessions for this user, keeping the current one
+    const currentSession = await getSession(request);
+    if (currentSession?.userId) {
+      await revokeOtherSessions(currentSession.userId, currentSession.sessionId);
+    }
 
     return NextResponse.json({ success: true, message: "Password updated successfully." });
   } catch (err) {

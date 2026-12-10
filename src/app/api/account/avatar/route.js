@@ -21,13 +21,23 @@ export async function GET(request) {
       return NextResponse.json({ error: "Missing userId" }, { status: 400 });
     }
 
+    // Resolve avatar path and enforce containment within AVATAR_DIR to prevent path traversal
+    const userIdSafe = userId.replace(/[^a-zA-Z0-9]/g, "") || "unknown";
+    const targetPath = path.resolve(AVATAR_DIR, `${userIdSafe}.jpeg`);
+    const isSafe = targetPath.startsWith(path.resolve(AVATAR_DIR) + path.sep) || targetPath === path.resolve(AVATAR_DIR);
+
+    if (!isSafe) {
+      return NextResponse.json({ error: "Invalid avatar request." }, { status: 400 });
+    }
+
     // Try finding the saved avatar file
     const extensions = ["jpg", "jpeg", "png", "webp", "gif"];
     let foundPath = null;
     let foundExt = "jpeg";
 
     for (const ext of extensions) {
-      const testPath = path.join(AVATAR_DIR, `${userId}.${ext}`);
+      const testPath = path.resolve(AVATAR_DIR, `${userIdSafe}.${ext}`);
+      if (testPath !== targetPath && !testPath.startsWith(path.resolve(AVATAR_DIR) + path.sep)) continue;
       try {
         const buf = await readFile(testPath);
         foundPath = buf;

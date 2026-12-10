@@ -122,8 +122,8 @@ export async function getSession(request) {
       return { userId: payload.userId, sessionId: payload.sessionId };
     }
 
-    // Fallback for legacy JWTs (issued before session tracking)
-    return { userId: payload.userId };
+    if (!payload.sessionId) return null;
+    return { userId: payload.userId, sessionId: payload.sessionId };
   } catch {
     return null;
   }

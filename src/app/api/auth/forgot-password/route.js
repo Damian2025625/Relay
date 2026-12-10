@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { sendEmail } from "@/lib/mail";
 import { resetPasswordEmail } from "@/lib/mail/reset-password-template";
 import { jwtSecret } from "@/lib/auth";
+import { checkLoginRateLimit, recordLoginFailure } from "@/lib/auth-rate-limit";
 
 // Never derive the app URL from request headers: a client-controlled Host
 // header would let an attacker poison the reset link inside the victim's
@@ -23,6 +24,17 @@ export async function POST(request) {
     if (!email || typeof email !== "string") {
       return NextResponse.json({ error: "Please provide a valid email." }, { status: 400 });
     }
+
+    const clientIp = request.headers.get("x-forwarded-for") || "127.0.0.1";
+    const rateLimit = checkLoginRateLimit(email.trim().toLowerCase(), clientIp);
+    if (rateLimit.isLocked) {
+      return NextResponse.json(
+        { error: `Too many attempts. Please try again in ${rateLimit.remainingSeconds} seconds.` },
+        { status: 429 }
+      );
+    }
+
+    recordLoginFailure(email.trim().toLowerCase(), clientIp);
 
     const trimmedEmail = email.trim().toLowerCase();
 

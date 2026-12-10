@@ -55,7 +55,7 @@ export async function GET(request) {
     });
     const profile = await profileRes.json().catch(() => ({}));
 
-    if (!profileRes.ok || !profile.email) {
+    if (!profileRes.ok || !profile.email || !profile.verified_email) {
       return NextResponse.redirect(`${appUrl}/login?error=google_profile_failed`);
     }
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getAccess } from "@/lib/permissions";
+import { getAccess, can } from "@/lib/permissions";
 import { listLinearIssues } from "@/lib/linear";
 import { notifyBoard } from "@/lib/pusher";
 import { ensureLinearInboxColumn, resolveLinearTargetBoard, withBoardSyncLock } from "@/lib/linear-sync";
@@ -27,6 +27,9 @@ export async function POST(request) {
 
   const access = await getAccess(workspaceId, session.userId);
   if (!access) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (!can(access.role, ACTIONS.CREATE_TASK)) {
+    return NextResponse.json({ error: "Forbidden: CREATE_TASK permission required." }, { status: 403 });
+  }
 
   const conn = await prisma.linearConnection.findUnique({ where: { workspaceId } });
   if (!conn) return NextResponse.json({ error: "Not connected." }, { status: 404 });

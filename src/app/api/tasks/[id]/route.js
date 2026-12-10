@@ -93,6 +93,24 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ error: result.error.message }, { status: result.error.status });
   }
 
+  // Validate assignee is an active workspace member
+  if (assigneeId !== undefined) {
+    const member = await prisma.member.findFirst({
+      where: { userId: assigneeId, workspaceId: result.task.board.workspaceId, status: "active" },
+    });
+    if (!member) {
+      return NextResponse.json({ error: "Assignee must be an active workspace member." }, { status: 400 });
+    }
+  }
+
+  // Validate sprintId.boardId matches task.boardId
+  if (sprintId !== undefined) {
+    const sprint = await prisma.sprint.findUnique({ where: { id: sprintId }, select: { boardId: true } });
+    if (!sprint || sprint.boardId !== result.task.boardId) {
+      return NextResponse.json({ error: "Sprint boardId must match task boardId." }, { status: 400 });
+    }
+  }
+
   // Figma link: validate, resolve canonical URL + public preview (og:title/og:image)
   let figmaFields;
   if (figmaUrl !== undefined) {

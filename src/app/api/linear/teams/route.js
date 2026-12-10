@@ -14,6 +14,9 @@ export async function GET(request) {
 
   const access = await getAccess(workspaceId, session.userId);
   if (!access) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (access.role !== "owner" && access.role !== "admin") {
+    return NextResponse.json({ error: "Forbidden: owner or admin required." }, { status: 403 });
+  }
 
   const conn = await prisma.linearConnection.findUnique({ where: { workspaceId } });
   if (!conn) return NextResponse.json({ error: "Not connected." }, { status: 404 });
