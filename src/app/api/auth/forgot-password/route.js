@@ -3,18 +3,17 @@ import { SignJWT } from "jose";
 import prisma from "@/lib/prisma";
 import { sendEmail } from "@/lib/mail";
 import { resetPasswordEmail } from "@/lib/mail/reset-password-template";
+import { jwtSecret } from "@/lib/auth";
 
-function getSecret() {
-  const secret = process.env.JWT_SECRET || "relay-dev-secret-change-in-production";
-  return new TextEncoder().encode(secret);
-}
-
-function getAppUrl(request) {
-  if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL;
+// Never derive the app URL from request headers: a client-controlled Host
+// header would let an attacker poison the reset link inside the victim's
+// email. Only the configured URL (or the platform-provided VERCEL_URL) is
+// trusted; fail closed in production when neither is set.
+function getAppUrl() {
+  if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  const host = request.headers.get("host");
-  const protocol = request.headers.get("x-forwarded-proto") || "http";
-  return host ? `${protocol}://${host}` : "http://localhost:3000";
+  if (process.env.NODE_ENV !== "production") return "http://localhost:3000";
+  return null;
 }
 
 export async function POST(request) {
@@ -26,6 +25,17 @@ export async function POST(request) {
     }
 
     const trimmedEmail = email.trim().toLowerCase();
+
+    // Resolve the app URL before touching the user record so a misconfigured
+    // deployment fails closed the same way for every address.
+    const appUrl = getAppUrl();
+    if (!appUrl) {
+      return NextResponse.json(
+        { error: "Password reset links are not configured on this server." },
+        { status: 503 }
+      );
+    }
+
     const user = await prisma.user.findUnique({ where: { email: trimmedEmail } });
 
     // For privacy/security, always return success even if user doesn't exist
@@ -45,9 +55,8 @@ export async function POST(request) {
       .setProtectedHeader({ alg: "HS256" })
       .setIssuedAt()
       .setExpirationTime("1h")
-      .sign(getSecret());
+      .sign(new TextEncoder().encode(jwtSecret()));
 
-    const appUrl = getAppUrl(request);
     const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
     try {

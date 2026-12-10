@@ -109,23 +109,6 @@ export async function PATCH(request, { params }) {
         figmaTitle: preview.title || null,
         figmaImage: preview.image || null,
       };
-      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
-        try {
-          const lConn = await prisma.linearConnection.findUnique({
-            where: { workspaceId: result.task.board.workspaceId },
-          });
-          if (lConn?.token) {
-            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
-            await prisma.task.update({
-              where: { id },
-              data: { linearState: "Todo" },
-            });
-            updated.linearState = "Todo";
-          }
-        } catch (err) {
-          console.error("Failed to reopen Linear issue:", err?.message || err);
-        }
-      }
     }
   }
 
@@ -148,23 +131,6 @@ export async function PATCH(request, { params }) {
           { error: `"${column.name}" has reached its WIP limit of ${column.wipLimit}.` },
           { status: 400 }
         );
-      }
-      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
-        try {
-          const lConn = await prisma.linearConnection.findUnique({
-            where: { workspaceId: result.task.board.workspaceId },
-          });
-          if (lConn?.token) {
-            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
-            await prisma.task.update({
-              where: { id },
-              data: { linearState: "Todo" },
-            });
-            updated.linearState = "Todo";
-          }
-        } catch (err) {
-          console.error("Failed to reopen Linear issue:", err?.message || err);
-        }
       }
     }
   }
@@ -327,23 +293,6 @@ export async function PATCH(request, { params }) {
             await updateLinearIssueDescription(conn.token, result.task.linearId, changes.description.to);
           }
         }).catch(() => {});
-      }
-      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
-        try {
-          const lConn = await prisma.linearConnection.findUnique({
-            where: { workspaceId: result.task.board.workspaceId },
-          });
-          if (lConn?.token) {
-            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
-            await prisma.task.update({
-              where: { id },
-              data: { linearState: "Todo" },
-            });
-            updated.linearState = "Todo";
-          }
-        } catch (err) {
-          console.error("Failed to reopen Linear issue:", err?.message || err);
-        }
       }
     }
   }
@@ -540,23 +489,6 @@ export async function DELETE(request, { params }) {
           calendarFetch(token.accessToken, `/calendars/${encodeURIComponent(link.calendarId || "primary")}/events/${link.eventId}`, {
             method: "DELETE",
           }).catch(() => {});
-        }
-      }
-      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
-        try {
-          const lConn = await prisma.linearConnection.findUnique({
-            where: { workspaceId: result.task.board.workspaceId },
-          });
-          if (lConn?.token) {
-            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
-            await prisma.task.update({
-              where: { id },
-              data: { linearState: "Todo" },
-            });
-            updated.linearState = "Todo";
-          }
-        } catch (err) {
-          console.error("Failed to reopen Linear issue:", err?.message || err);
         }
       }
     }

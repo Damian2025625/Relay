@@ -10,7 +10,7 @@ import { getClientIp } from "@/lib/auth-rate-limit";
 const JWT_SECRET = process.env.JWT_SECRET;
 let warned = false;
 
-function jwtSecret() {
+export function jwtSecret() {
   if (JWT_SECRET) return JWT_SECRET;
   if (process.env.NODE_ENV === "production") {
     throw new Error(

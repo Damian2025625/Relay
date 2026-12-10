@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
 import { SignJWT } from "jose";
-import { getSession } from "@/lib/auth";
+import { getSession, jwtSecret } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
-function getSecret() {
-  const secret = process.env.JWT_SECRET || "relay-dev-secret-change-in-production";
-  return new TextEncoder().encode(secret);
-}
+const OAUTH_STATE_COOKIE = "relay_oauth_github";
+const OAUTH_COOKIE_PATH = "/api/github/oauth";
 
-function getRedirectUri(request) {
+// The redirect URI comes from configuration only, never from request
+// headers: a client-controlled Host must not influence the OAuth flow.
+function getRedirectUri() {
   if (process.env.GITHUB_AUTH_REDIRECT_URI) return process.env.GITHUB_AUTH_REDIRECT_URI;
-  if (process.env.NEXT_PUBLIC_APP_URL) return `${process.env.NEXT_PUBLIC_APP_URL}/api/github/oauth/callback`;
-  const host = request.headers.get("host") || "localhost:3000";
-  const proto = request.headers.get("x-forwarded-proto") || "http";
-  return `${proto}://${host}/api/github/oauth/callback`;
+  const base = process.env.NEXT_PUBLIC_APP_URL;
+  if (base) return `${base.replace(/\/+$/, "")}/api/github/oauth/callback`;
+  if (process.env.NODE_ENV !== "production") return "http://localhost:3000/api/github/oauth/callback";
+  return null;
 }
 
 export async function GET(request) {
@@ -42,12 +42,23 @@ export async function GET(request) {
     return NextResponse.json({ error: "GITHUB_CLIENT_ID is not configured in server environment." }, { status: 503 });
   }
 
-  const redirectUri = getRedirectUri(request);
-  const state = await new SignJWT({ workspaceId, userId: session.userId, redirectUri })
+  const redirectUri = getRedirectUri();
+  if (!redirectUri) {
+    return NextResponse.json(
+      { error: "NEXT_PUBLIC_APP_URL is not configured in server environment." },
+      { status: 503 }
+    );
+  }
+
+  // Random nonce carried inside the signed state and echoed in an httpOnly
+  // cookie: the callback can then prove the response came back to the same
+  // browser that started the flow (blocks account-linking CSRF).
+  const nonce = crypto.randomUUID();
+  const state = await new SignJWT({ workspaceId, userId: session.userId, redirectUri, nonce })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("15m")
-    .sign(getSecret());
+    .sign(new TextEncoder().encode(jwtSecret()));
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -56,5 +67,13 @@ export async function GET(request) {
     state,
   });
 
-  return NextResponse.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
+  const response = NextResponse.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
+  response.cookies.set(OAUTH_STATE_COOKIE, nonce, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 15,
+    path: OAUTH_COOKIE_PATH,
+  });
+  return response;
 }
