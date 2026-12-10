@@ -9,7 +9,6 @@ A project management and team collaboration platform built with Next.js, Prisma,
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=nextdotjs)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=for-the-badge&logo=prisma)
-![License MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
 [Live Demo](https://your-demo-url.com) · [Watch the Demo Video](https://youtube.com/watch?v=YOUR_VIDEO_ID) · [Report a Bug](https://github.com/your-username/Relay/issues)
 
@@ -176,9 +175,6 @@ PostgreSQL through Prisma. The examples use a free Neon database, but any Postgr
 **What roles does Relay support?**
 Owner, admin, editor, and viewer.
 
-**Is Relay free to use?**
-Yes. It is released under the MIT License.
-
 ## Contributing
 
 Pull requests are welcome. For big changes, open an issue first so we can talk it through.
@@ -192,7 +188,7 @@ Found a security issue? Please report it through a private GitHub security advis
 
 ## License
 
-Released under the **MIT License**. See [`LICENSE`](./LICENSE) for details.
+This project does not currently have an open source license, so all rights are reserved. Please get permission from the author before copying, modifying, or distributing the code.
 
 ## Author
 
