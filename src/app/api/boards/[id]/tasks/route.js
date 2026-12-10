@@ -16,7 +16,7 @@ export async function POST(request, { params }) {
   }
 
   const { id } = await params;
-  const { title, description, columnId, dueDate, startDate, priority, estimate, assigneeId, labelIds, repeat } = await request.json();
+  const { title, description, columnId, dueDate, startDate, priority, estimate, assigneeId, labelIds, repeat, sprintId } = await request.json();
 
   if (!title?.trim()) {
     return NextResponse.json({ error: "Title is required." }, { status: 400 });
@@ -86,6 +86,7 @@ export async function POST(request, { params }) {
         priority: normalizePriority(priority),
         estimate: estimate === null || estimate === undefined || estimate === "" ? null : Number(estimate),
         assigneeId: assigneeId || null,
+        sprintId: sprintId || null,
         createdById: session.userId,
         repeat: normalizeRepeat(repeat),
         position: (lastTask?.position ?? -1) + 1,
@@ -94,6 +95,7 @@ export async function POST(request, { params }) {
       },
       include: {
         assignee: { select: { id: true, name: true, email: true, avatar: true } },
+        sprint: { select: { id: true, name: true, status: true } },
         labels: { include: { label: { select: { id: true, name: true, color: true } } } },
       },
     });

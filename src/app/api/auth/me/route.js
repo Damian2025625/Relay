@@ -10,7 +10,7 @@ export async function GET(request) {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, name: true, email: true, verified: true },
+    select: { id: true, name: true, email: true, avatar: true, verified: true },
   });
 
   if (!user) {
@@ -70,19 +70,33 @@ export async function PATCH(request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { name } = await request.json();
+  const body = await request.json().catch(() => ({}));
+  const data = {};
 
-  if (!name?.trim()) {
-    return NextResponse.json({ error: "Name is required." }, { status: 400 });
+  if (typeof body.name === "string") {
+    const trimmed = body.name.trim();
+    if (!trimmed) {
+      return NextResponse.json({ error: "Name cannot be empty." }, { status: 400 });
+    }
+    if (trimmed.length > 80) {
+      return NextResponse.json({ error: "Name must be 80 characters or fewer." }, { status: 400 });
+    }
+    data.name = trimmed;
   }
-  if (name.trim().length > 80) {
-    return NextResponse.json({ error: "Name must be 80 characters or fewer." }, { status: 400 });
+
+  if (typeof body.avatar === "string" || body.avatar === null) {
+    // Allows setting avatar color, image data URL, or photo path
+    data.avatar = body.avatar ? body.avatar.slice(0, 500000) : null;
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ error: "No fields provided to update." }, { status: 400 });
   }
 
   const updated = await prisma.user.update({
     where: { id: session.userId },
-    data: { name: name.trim() },
-    select: { id: true, name: true, email: true, verified: true },
+    data,
+    select: { id: true, name: true, email: true, avatar: true, verified: true },
   });
 
   return NextResponse.json({ success: true, user: updated });

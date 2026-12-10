@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
-  CheckSquare, SlidersHorizontal, ArrowUpDown, Flag, Calendar,
+  CalendarClock, CheckCircle2, SlidersHorizontal, ArrowUpDown, Flag, Calendar,
   MessageSquare, Paperclip, ListChecks, FolderKanban, Loader2, Inbox,
   AlertTriangle, Sun, Clock, ChevronDown, X, Search,
 } from "lucide-react";
@@ -13,6 +13,14 @@ import DatePicker from "@/components/dashboard/DatePicker";
 import TimeSummaryCard from "@/components/dashboard/TimeSummaryCard";
 
 const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
+
+const STAT_TONES = {
+  neutral: { icon: "text-gray-400", sub: "text-muted", ring: "ring-gray-400/40" },
+  brand: { icon: "text-brand", sub: "text-brand", ring: "ring-brand/40" },
+  good: { icon: "text-green-500", sub: "text-green-500", ring: "ring-green-500/40" },
+  danger: { icon: "text-red-500", sub: "text-red-500", ring: "ring-red-500/40" },
+  warn: { icon: "text-amber-500", sub: "text-amber-500", ring: "ring-amber-500/40" },
+};
 
 function dueParts(dueDate) {
   return String(dueDate).slice(0, 10).split("-").map(Number);
@@ -45,6 +53,31 @@ function formatDue(task) {
   }
   if (isDueToday(task)) return "Due today";
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function StatCard({ icon: Icon, label, value, sub, tone = "neutral", active = false, clickable = false, onClick }) {
+  const t = STAT_TONES[tone];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!clickable}
+      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-all disabled:cursor-default ${
+        active
+          ? `border-transparent bg-card ring-2 ${t.ring}`
+          : clickable
+          ? "border-line bg-card hover:border-strong hover:shadow-sm"
+          : "border-line bg-card"
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="text-[22px] font-bold leading-none tracking-tight text-ink">{value}</div>
+        <div className="mt-2 truncate text-[12px] font-medium text-ink">{label}</div>
+        <div className={`mt-px truncate text-[11px] font-medium ${t.sub}`}>{sub}</div>
+      </div>
+      <Icon strokeWidth={2} className={`h-5 w-5 shrink-0 ${t.icon}`} />
+    </button>
+  );
 }
 
 function PriorityDot({ value }) {
@@ -297,17 +330,46 @@ export default function MyTasksPage() {
   const overdueCount = tasks.filter(isOverdue).length;
   const todayCount = tasks.filter(isDueToday).length;
   const doneCount = tasks.filter((t) => t.column?.name?.toLowerCase() === "done").length;
+  const donePct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
 
   const statCards = [
-    { id: "", icon: CheckSquare, label: "Total", value: tasks.length, color: "#2563EB", bg: "#2563EB15" },
-    { id: "today", icon: Sun, label: "Due today", value: todayCount, color: "#D97706", bg: "#D9770615" },
-    { id: "overdue", icon: AlertTriangle, label: "Overdue", value: overdueCount, color: "#DC2626", bg: "#DC262615" },
-    { id: "", icon: Clock, label: "Done", value: doneCount, color: "#16A34A", bg: "#16A34A15" },
+    {
+      id: "",
+      icon: ListChecks,
+      tone: "neutral",
+      label: "Total",
+      value: tasks.length,
+      sub: "Assigned to you",
+    },
+    {
+      id: "today",
+      icon: CalendarClock,
+      tone: "warn",
+      label: "Due today",
+      value: todayCount,
+      sub: todayCount > 0 ? "Needs attention" : "Nothing due",
+    },
+    {
+      id: "overdue",
+      icon: AlertTriangle,
+      tone: "danger",
+      label: "Overdue",
+      value: overdueCount,
+      sub: overdueCount > 0 ? "Past the due date" : "All clear",
+    },
+    {
+      id: "",
+      icon: CheckCircle2,
+      tone: "good",
+      label: "Done",
+      value: doneCount,
+      sub: `${donePct}% of all tasks`,
+    },
   ];
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
         {/* Header */}
         <div className="flex items-start justify-between">
           <div>
@@ -330,26 +392,20 @@ export default function MyTasksPage() {
         {/* Stat cards */}
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {statCards.map((s) => {
-            const active = (s.id === "overdue" && quickFilter === "overdue") || (s.id === "today" && quickFilter === "today");
             const clickable = s.id === "overdue" || s.id === "today";
+            const active = clickable && quickFilter === s.id;
             return (
-              <button
+              <StatCard
                 key={s.label}
+                icon={s.icon}
+                tone={s.tone}
+                label={s.label}
+                value={s.value}
+                sub={s.sub}
+                active={active}
+                clickable={clickable}
                 onClick={() => clickable && setQuickFilter(quickFilter === s.id ? "" : s.id)}
-                disabled={!clickable}
-                className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all ${
-                  active ? "border-transparent ring-2" : clickable ? "border-line bg-card hover:border-strong hover:shadow-sm" : "border-line bg-card"
-                }`}
-                style={active ? { backgroundColor: s.bg, ringColor: s.color, boxShadow: `0 0 0 2px ${s.color}30` } : undefined}
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: s.bg, color: s.color }}>
-                  <s.icon size={17} />
-                </span>
-                <span>
-                  <span className="block text-[18px] font-bold leading-none text-ink">{s.value}</span>
-                  <span className="mt-0.5 block text-[11px] font-medium text-muted">{s.label}</span>
-                </span>
-              </button>
+              />
             );
           })}
         </div>

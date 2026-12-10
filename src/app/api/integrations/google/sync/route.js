@@ -55,19 +55,26 @@ export async function GET(request) {
   });
 
   const token = await getAccessToken(integration);
-  let calendars = [];
-  if (token.ok) {
-    const res = await calendarFetch(token.accessToken, "/users/me/calendarList", {
-      params: { maxResults: 50 },
+  if (!token.ok) {
+    return NextResponse.json({
+      connected: false,
+      configured: googleIsConfigured(),
+      expired: token.expired || false,
+      error: token.error,
     });
-    if (res.ok) {
-      calendars = (res.data.items || []).map((c) => ({
-        id: c.id,
-        name: c.summary,
-        primary: c.primary || false,
-        accessRole: c.accessRole,
-      }));
-    }
+  }
+
+  let calendars = [];
+  const res = await calendarFetch(token.accessToken, "/users/me/calendarList", {
+    params: { maxResults: 50 },
+  });
+  if (res.ok) {
+    calendars = (res.data.items || []).map((c) => ({
+      id: c.id,
+      name: c.summary,
+      primary: c.primary || false,
+      accessRole: c.accessRole,
+    }));
   }
 
   return NextResponse.json({
@@ -93,6 +100,9 @@ export async function POST(request) {
     taskId: body.taskId || null,
   });
 
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+  if (!result.ok) {
+    const status = result.expired ? 401 : 400;
+    return NextResponse.json({ error: result.error, expired: result.expired || false }, { status });
+  }
   return NextResponse.json(result);
 }

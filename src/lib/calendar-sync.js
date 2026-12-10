@@ -65,7 +65,7 @@ export async function syncWorkspace(workspaceId, { boardId = null, taskId = null
   }
 
   const token = await getAccessToken(integration);
-  if (!token.ok) return { ok: false, error: token.error };
+  if (!token.ok) return { ok: false, error: token.error, expired: token.expired || false };
   await saveToken(integration, token);
 
   const calendarId = integration.googleCalendarId || CALENDAR_ID;

@@ -55,7 +55,7 @@ function buildEmail(tasks, today, recipientName) {
       const due = t.dueDate
         ? new Date(t.dueDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })
         : "No due date";
-      const board = t.board ? `${t.board.emoji ? `${t.board.emoji} ` : ""}${t.board.name}` : "";
+      const board = t.board ? t.board.name : "";
       const assignee = t.assignee?.name ? ` @${t.assignee.name}` : "";
 
       const rows = [];

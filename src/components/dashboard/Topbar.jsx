@@ -424,10 +424,11 @@ export default function Topbar({ user, workspaceName, workspaceRole, boards = []
               {others.slice(0, 5).map((m) => (
                 <span
                   key={m.id}
+                  style={m.avatar?.startsWith("#") ? { backgroundColor: m.avatar } : {}}
                   className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-brand text-[11px] font-bold text-white"
                   title={`${m.name} (online)`}
                 >
-                  {m.avatar ? (
+                  {m.avatar && !m.avatar.startsWith("#") ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.avatar} alt="" className="h-full w-full rounded-full object-cover" />
                   ) : (
@@ -446,9 +447,10 @@ export default function Topbar({ user, workspaceName, workspaceRole, boards = []
                 title={`${user?.name || user?.email || "User"} - Account Settings`}
               >
                 <span
+                  style={user?.avatar?.startsWith("#") ? { backgroundColor: user.avatar } : {}}
                   className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-brand text-[13px] font-semibold text-white shadow-xs"
                 >
-                  {user?.avatar ? (
+                  {user?.avatar && !user.avatar.startsWith("#") ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={user.avatar} alt="" className="h-full w-full object-cover" />
                   ) : (

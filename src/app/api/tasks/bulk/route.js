@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { getAccess, can, ACTIONS } from "@/lib/permissions";
 import { notifyBoard } from "@/lib/pusher";
 import { normalizePriority } from "@/lib/priority";
-import { autoUnblockDependents } from "@/lib/notify";
+import { autoUnblockDependents, notify, NOTIFICATION_TYPES } from "@/lib/notify";
 
 const VALID_ACTIONS = ["move", "priority", "assignee", "delete", "label"];
 
@@ -30,7 +30,7 @@ export async function POST(request) {
   // Verify all tasks belong to this board
   const tasks = await prisma.task.findMany({
     where: { id: { in: taskIds }, boardId },
-    select: { id: true, columnId: true },
+    select: { id: true, columnId: true, title: true, assigneeId: true },
   });
   if (tasks.length !== taskIds.length) {
     return NextResponse.json({ error: "Some tasks were not found on this board." }, { status: 400 });
@@ -101,6 +101,18 @@ export async function POST(request) {
       return NextResponse.json({ error: "No permission to edit tasks." }, { status: 403 });
     }
     await prisma.task.updateMany({ where: { id: { in: uniqueTasks } }, data: { assigneeId: value || null } });
+    if (value) {
+      for (const t of tasks) {
+        if (t.assigneeId !== value) {
+          notify(value, {
+            type: NOTIFICATION_TYPES.ASSIGNED,
+            taskId: t.id,
+            actorId: session.userId,
+            data: { title: t.title },
+          });
+        }
+      }
+    }
   } else if (action === "label") {
     if (!can(access.role, ACTIONS.EDIT_TASK)) {
       return NextResponse.json({ error: "No permission to edit tasks." }, { status: 403 });

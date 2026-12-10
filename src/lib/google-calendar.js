@@ -1,3 +1,5 @@
+import prisma from "@/lib/prisma";
+
 /* Google Calendar OAuth and two-way sync helpers.
 
    Requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the environment.
@@ -113,11 +115,35 @@ export async function getAccessToken(integration) {
   if (stillValid) return { ok: true, accessToken: integration.googleAccessToken, refreshed: false };
 
   if (!integration.googleRefreshToken) {
-    return { ok: false, error: "The Google connection expired. Reconnect it from Settings." };
+    return { ok: false, error: "The Google connection expired. Reconnect it from Settings.", expired: true };
   }
 
   const refreshed = await refreshAccessToken(integration.googleRefreshToken);
-  if (!refreshed.ok) return refreshed;
+  if (!refreshed.ok) {
+    // If Google token expired or was revoked (common when OAuth app is in Testing mode with 7-day limit)
+    if (
+      refreshed.error?.includes("expired or revoked") ||
+      refreshed.error?.includes("invalid_grant")
+    ) {
+      try {
+        await prisma.integration.update({
+          where: { id: integration.id },
+          data: {
+            googleAccessToken: null,
+            googleRefreshToken: null,
+            googleTokenExpiry: null,
+            googleEnabled: false,
+          },
+        });
+      } catch {}
+      return {
+        ok: false,
+        error: "Google Calendar authorization has expired. Please reconnect Google Calendar in Settings.",
+        expired: true,
+      };
+    }
+    return refreshed;
+  }
 
   return { ok: true, accessToken: refreshed.accessToken, refreshed: true, expiry: refreshed.expiry };
 }
@@ -157,7 +183,7 @@ export async function calendarFetch(accessToken, path, { method = "GET", body = 
 
 /* Build the Google event body for a Relay task. */
 export function taskToCalendarEvent(task, { boardName, columnName } = {}) {
-  const start = task.startDate ? new Date(task.startDate) : task.dueDate ? new Date(task.dueDate) : null;
+  const start = task.startDate ? new Date(task.startDate) : null;
   const end = task.dueDate ? new Date(task.dueDate) : null;
 
   const base = {
@@ -179,17 +205,40 @@ export function taskToCalendarEvent(task, { boardName, columnName } = {}) {
   };
 
   if (start && end) {
-    base.start = { dateTime: start.toISOString() };
-    base.end = { dateTime: end.toISOString() };
+    if (end.getTime() <= start.getTime()) {
+      // Google Calendar requires end to be strictly after start
+      const adjustedEnd = new Date(start.getTime() + 60 * 60 * 1000);
+      base.start = { dateTime: start.toISOString() };
+      base.end = { dateTime: adjustedEnd.toISOString() };
+    } else {
+      base.start = { dateTime: start.toISOString() };
+      base.end = { dateTime: end.toISOString() };
+    }
   } else if (end) {
-    base.end = { dateTime: end.toISOString() };
+    // Only due date: if due date is midnight UTC, treat as an all-day event
+    const isMidnight = end.getUTCHours() === 0 && end.getUTCMinutes() === 0 && end.getUTCSeconds() === 0;
+    if (isMidnight) {
+      const dateStr = end.toISOString().slice(0, 10);
+      const nextDay = new Date(end.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      base.start = { date: dateStr };
+      base.end = { date: nextDay }; // Google all-day end date is exclusive
+    } else {
+      // 1-hour window ending at due date
+      const startOneHourBefore = new Date(end.getTime() - 60 * 60 * 1000);
+      base.start = { dateTime: startOneHourBefore.toISOString() };
+      base.end = { dateTime: end.toISOString() };
+    }
   } else if (start) {
+    // Only start date: 1-hour window starting at start date
+    const endOneHourAfter = new Date(start.getTime() + 60 * 60 * 1000);
     base.start = { dateTime: start.toISOString() };
-    base.end = { dateTime: start.toISOString() };
+    base.end = { dateTime: endOneHourAfter.toISOString() };
   } else {
-    // No dates: an all day event keeps it visible on the calendar
-    base.start = { date: new Date().toISOString().slice(0, 10) };
-    base.end = { date: new Date().toISOString().slice(0, 10) };
+    // No dates: an all day event for today (Google all-day end date is exclusive)
+    const today = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    base.start = { date: today };
+    base.end = { date: tomorrow };
   }
 
   return base;

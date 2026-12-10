@@ -12,6 +12,7 @@ import { escapeHtml } from "@/lib/mail/escape";
  * which is why body paragraphs are capped at 340px like the reference.
  */
 export function emailShell({ title, inner }) {
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -33,19 +34,13 @@ export function emailShell({ title, inner }) {
 
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                       <tr>
-                        <td align="center" style="padding:220px 10px 40px;">
-                          <table role="presentation" cellpadding="0" cellspacing="0">
-                            <tr>
-                              <td style="vertical-align:middle; padding-right:6px;">
-                                <svg width="72" height="72" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
-                                  <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="#ffffff"/>
-                                </svg>
-                              </td>
-                              <td style="vertical-align:middle;">
-                                <span style="font-size:56px; font-weight:700; font-style:italic; color:#ffffff; letter-spacing:-2px; font-family:'Segoe UI', system-ui, sans-serif; line-height:1;">relay</span>
-                              </td>
-                            </tr>
-                          </table>
+                        <td align="center" style="padding:180px 10px 60px;">
+                          <img
+                            src="${escapeHtml(appUrl)}/images/logo-full-white.png"
+                            alt="Relay"
+                            width="160"
+                            style="display:block; width:160px; max-width:none; height:auto; margin:0 auto; transform:rotate(-90deg);"
+                          />
                         </td>
                       </tr>
                       <tr>

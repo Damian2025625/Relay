@@ -75,6 +75,7 @@ model Workspace {
   boards    Board[]
   members   Member[]
   githubConnection GitHubConnection?
+  linearConnection LinearConnection?
   integrations Integration?
   calendarLinks CalendarEventLink[]
 }
@@ -191,6 +192,23 @@ model Board {
   savedViews  SavedView[]
   notes       Note[]
   customFields CustomField[]
+  sprints     Sprint[]
+}
+
+model Sprint {
+  id        String    @id @default(cuid())
+  name      String
+  goal      String?
+  status    String    @default("planned") // planned | active | completed
+  startDate DateTime?
+  endDate   DateTime?
+  boardId   String
+  board     Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([boardId, status])
 }
 
 model Note {
@@ -260,6 +278,7 @@ model Column {
   createdAt DateTime @default(now())
   tasks     Task[]
   githubSync GithubSync?
+  linearSync LinearSync?
 }
 
 model Task {
@@ -279,11 +298,18 @@ model Task {
   column      Column   @relation(fields: [columnId], references: [id], onDelete: Cascade)
   boardId     String
   board       Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  sprintId    String?
+  sprint      Sprint?  @relation(fields: [sprintId], references: [id], onDelete: SetNull)
   githubNumber  Int?
   githubType    String?
   githubState   String?
   githubUrl     String?
   githubSynced  Boolean  @default(false)
+  linearId         String?
+  linearIdentifier String?
+  linearState      String?
+  linearUrl        String?
+  linearSynced     Boolean  @default(false)
   figmaUrl      String?
   figmaTitle    String?
   figmaImage    String?
@@ -318,6 +344,7 @@ model Task {
   // dueDate across every task; column/assignee filters are equally hot.
   @@index([boardId])
   @@index([boardId, position])
+  @@index([sprintId])
   @@index([columnId])
   @@index([assigneeId])
   @@index([dueDate])
@@ -413,6 +440,7 @@ model GitHubConnection {
   token       String
   repoOwner   String
   repoName    String
+  boardId     String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }
@@ -425,6 +453,30 @@ model GithubSync {
   lastSyncedAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([workspaceId])
+}
+
+model LinearConnection {
+  id          String    @id @default(cuid())
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  token       String
+  teamId      String
+  teamName    String
+  boardId     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model LinearSync {
+  id           String    @id @default(cuid())
+  columnId     String    @unique
+  column       Column    @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([workspaceId])
 }

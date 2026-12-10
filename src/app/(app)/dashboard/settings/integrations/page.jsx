@@ -32,7 +32,7 @@ function IntegrationsInner() {
   const canManage = role === "owner" || role === "admin";
 
   const [webhook, setWebhook] = useState({ configured: false, enabled: false, provider: null, events: [], url: "" });
-  const [google, setGoogle] = useState({ connected: false, enabled: false, calendarId: "primary" });
+  const [google, setGoogle] = useState({ connected: false, enabled: false, calendarId: "primary", expired: false });
   const [calendars, setCalendars] = useState([]);
   const [linkedTasks, setLinkedTasks] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
@@ -49,7 +49,7 @@ function IntegrationsInner() {
       if (res.ok) {
         const data = await res.json();
         setWebhook(data.webhook || {});
-        setGoogle(data.google || {});
+        setGoogle((prev) => ({ ...(data.google || {}), expired: prev.expired && !data.google?.connected }));
         setUrl(data.webhook?.url || "");
         setEvents(data.webhook?.events || []);
       }
@@ -62,9 +62,13 @@ function IntegrationsInner() {
       const res = await fetch(`/api/integrations/google/sync?workspaceId=${activeWorkspace.id}`);
       if (res.ok) {
         const data = await res.json();
-        setCalendars(data.calendars || []);
-        setLinkedTasks(data.linkedTasks || 0);
-        setLastSyncedAt(data.lastSyncedAt || null);
+        if (data.expired) {
+          setGoogle((prev) => ({ ...prev, connected: false, expired: true }));
+        } else {
+          setCalendars(data.calendars || []);
+          setLinkedTasks(data.linkedTasks || 0);
+          setLastSyncedAt(data.lastSyncedAt || null);
+        }
       }
     } catch {}
   }, [activeWorkspace?.id]);
@@ -182,7 +186,12 @@ function IntegrationsInner() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setToast({ message: data.error || "The sync failed.", type: "error" });
+        if (data.expired || res.status === 401) {
+          setGoogle((prev) => ({ ...prev, connected: false, expired: true }));
+          setToast({ message: data.error || "Google authorization expired. Please reconnect.", type: "error" });
+        } else {
+          setToast({ message: data.error || "The sync failed.", type: "error" });
+        }
       } else {
         setToast(
           `Sync done. ${data.created || 0} created, ${data.pushed || 0} pushed, ${data.pulled || 0} pulled back.`
@@ -368,16 +377,23 @@ function IntegrationsInner() {
             Only workspace owners and admins can change integrations.
           </p>
         ) : !google.connected ? (
-          <div className="mt-5">
-            <a
-              href={`/api/integrations/google/connect?workspaceId=${activeWorkspace.id}`}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700"
-            >
-              <Calendar size={14} />
-              Connect Google Calendar
-              <ExternalLink size={12} />
-            </a>
-            <p className="mt-2 text-[12px] text-muted">
+          <div className="mt-5 space-y-3">
+            {google.expired && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900/30 dark:bg-amber-950/30 p-3 text-[12px] text-amber-700 dark:text-amber-400">
+                Google authorization expired or was revoked. Reconnect below to restore synchronization.
+              </div>
+            )}
+            <div>
+              <a
+                href={`/api/integrations/google/connect?workspaceId=${activeWorkspace.id}`}
+                className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700"
+              >
+                <Calendar size={14} />
+                {google.expired ? "Reconnect Google Calendar" : "Connect Google Calendar"}
+                <ExternalLink size={12} />
+              </a>
+            </div>
+            <p className="text-[12px] text-muted">
               You will be sent to Google to approve access. Relay only reads and writes calendar events.
             </p>
           </div>

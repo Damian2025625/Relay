@@ -239,15 +239,16 @@ function LoginContent() {
 
       {/* Social */}
       <div className="flex gap-3">
-        <button
-          type="button"
+        <a
+          href="/api/auth/google"
           className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-card py-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface"
         >
           <GoogleIcon />
           Google
-        </button>
+        </a>
         <button
           type="button"
+          onClick={() => setError("GitHub sign-in is coming soon. Please sign in with Google or your email.")}
           className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-card py-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface"
         >
           <GithubIcon />

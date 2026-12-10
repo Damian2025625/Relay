@@ -1,5 +1,22 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { notifyBoard } from "@/lib/pusher";
+import { ensureGithubInboxColumn, resolveGithubTargetBoard } from "@/lib/github-sync";
+
+const taskBoardInclude = {
+  assignee: { select: { id: true, name: true, email: true, avatar: true } },
+  labels: { include: { label: { select: { id: true, name: true, color: true } } } },
+  subtasks: { orderBy: { position: "asc" } },
+  column: { select: { id: true, name: true, color: true, position: true } },
+};
+
+function flattenTask(task) {
+  if (!task) return null;
+  return {
+    ...task,
+    labels: (task.labels || []).map((tl) => tl.label).filter(Boolean),
+  };
+}
 
 export async function POST(request) {
   const body = await request.text();
@@ -38,10 +55,6 @@ export async function POST(request) {
   const conns = await prisma.GitHubConnection.findMany({ where: { repoOwner, repoName } });
   if (conns.length === 0) return NextResponse.json({ ok: true, msg: "No connection for repo." });
 
-  const workspaceIds = conns.map((c) => c.workspaceId);
-  const syncs = await prisma.githubSync.findMany({ where: { workspaceId: { in: workspaceIds } } });
-  if (syncs.length === 0) return NextResponse.json({ ok: true, msg: "No sync configured." });
-
   const action = payload.action;
   const isIssue = event === "issues";
   const isPr = event === "pull_request";
@@ -54,10 +67,12 @@ export async function POST(request) {
   const htmlUrl = item.html_url;
   const state = isPr && action === "closed" ? (item.merged ? "merged" : "closed") : item.state;
 
-  for (const sync of syncs) {
-    const column = await prisma.column.findUnique({ where: { id: sync.columnId } });
-    if (!column) continue;
-    const boardId = column.boardId;
+  for (const conn of conns) {
+    const boardId = await resolveGithubTargetBoard(conn.workspaceId, conn.boardId);
+    if (!boardId) continue;
+
+    const ensured = await ensureGithubInboxColumn(conn.workspaceId, boardId);
+    const syncColumnId = ensured.column.id;
 
     // Find Done column on this board
     const doneCol = await prisma.column.findFirst({
@@ -69,35 +84,38 @@ export async function POST(request) {
       where: { boardId, githubNumber: number, githubUrl: { contains: repoFullName } },
     });
 
+    let affectedTaskId = null;
+
     if (action === "opened" || action === "reopened") {
       if (existing) {
+        affectedTaskId = existing.id;
         await prisma.task.update({
           where: { id: existing.id },
           data: { githubState: "open", title, githubUrl: htmlUrl },
         });
-        // If reopened, move back to the sync column
-        if (action === "reopened" && existing.columnId !== sync.columnId) {
+        // If reopened, move back to the GitHub Inbox column
+        if (action === "reopened" && existing.columnId !== syncColumnId) {
           const maxTask = await prisma.task.findFirst({
-            where: { columnId: sync.columnId },
+            where: { columnId: syncColumnId },
             orderBy: { position: "desc" },
             select: { position: true },
           });
           await prisma.task.update({
             where: { id: existing.id },
-            data: { columnId: sync.columnId, position: (maxTask?.position ?? -1) + 1 },
+            data: { columnId: syncColumnId, position: (maxTask?.position ?? -1) + 1 },
           });
         }
       } else {
         const maxTask = await prisma.task.findFirst({
-          where: { columnId: sync.columnId },
+          where: { columnId: syncColumnId },
           orderBy: { position: "desc" },
           select: { position: true },
         });
-        await prisma.task.create({
+        const createdTask = await prisma.task.create({
           data: {
             title,
             position: (maxTask?.position ?? -1) + 1,
-            columnId: sync.columnId,
+            columnId: syncColumnId,
             boardId,
             githubNumber: number,
             githubType: isPr ? "pr" : "issue",
@@ -107,9 +125,11 @@ export async function POST(request) {
             description: itemBody || (isPr && item.draft ? "*Draft PR*" : null),
           },
         });
+        affectedTaskId = createdTask.id;
       }
     } else if (action === "closed") {
       if (existing) {
+        affectedTaskId = existing.id;
         const data = { githubState: state, title };
         // Move to Done column if it exists and the item is merged/closed
         if (doneCol && (state === "merged" || (state === "closed" && isIssue))) {
@@ -125,14 +145,32 @@ export async function POST(request) {
       }
     } else if (action === "edited") {
       if (existing) {
+        affectedTaskId = existing.id;
         await prisma.task.update({ where: { id: existing.id }, data: { title, githubUrl: htmlUrl, description: itemBody } });
       }
     } else if (action === "converted_to_draft" || action === "ready_for_review") {
       if (existing) {
+        affectedTaskId = existing.id;
         await prisma.task.update({
           where: { id: existing.id },
           data: { description: action === "converted_to_draft" ? "*Draft PR*" : null },
         });
+      }
+    }
+
+    if (ensured.created) {
+      notifyBoard(boardId, null, { type: "github:synced" });
+    } else if (affectedTaskId) {
+      try {
+        const freshTask = await prisma.task.findUnique({
+          where: { id: affectedTaskId },
+          include: taskBoardInclude,
+        });
+        if (freshTask) {
+          notifyBoard(boardId, null, { task: flattenTask(freshTask) });
+        }
+      } catch (err) {
+        console.error("Failed to notifyBoard from GitHub webhook:", err);
       }
     }
   }

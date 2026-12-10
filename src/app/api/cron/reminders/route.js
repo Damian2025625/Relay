@@ -88,9 +88,7 @@ function buildEmailHtml(tasks, recipientName, appUrl) {
       const task = item.task;
       const status = item.status;
       const taskUrl = `${appUrl}/dashboard/boards/${task.boardId}?task=${task.id}`;
-      const boardLabel = task.board
-        ? `${task.board.emoji ? `${task.board.emoji} ` : ""}${task.board.name}`
-        : "";
+      const boardLabel = task.board ? task.board.name : "";
       const dueFormatted = new Date(task.dueDate).toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
@@ -104,7 +102,7 @@ function buildEmailHtml(tasks, recipientName, appUrl) {
       return taskCard({
         title: task.title,
         href: taskUrl,
-        badge: { text: `${status.emoji} ${status.label}`, style: `color:${status.color}; background-color:${status.bg}; border:1px solid ${status.border};` },
+        badge: { text: status.label, style: `color:${status.color}; background-color:${status.bg}; border:1px solid ${status.border};` },
         rows,
       });
     })

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { seedBoardLabels } from "@/lib/labels";
+import { resolveGithubTargetBoard } from "@/lib/github-sync";
+import { resolveLinearTargetBoard } from "@/lib/linear-sync";
 
 export async function GET(request, { params }) {
   const session = await getSession(request);
@@ -31,10 +33,13 @@ export async function GET(request, { params }) {
       columns: {
         orderBy: { position: "asc" },
         include: {
+          githubSync: { select: { id: true, lastSyncedAt: true } },
+          linearSync: { select: { id: true, lastSyncedAt: true } },
           tasks: {
             orderBy: { position: "asc" },
             include: {
               assignee: { select: { id: true, name: true, email: true, avatar: true } },
+              sprint: { select: { id: true, name: true, status: true } },
               subtasks: { orderBy: { position: "asc" } },
               labels: { include: { label: { select: { id: true, name: true, color: true } } } },
               blockedBy: {
@@ -51,6 +56,7 @@ export async function GET(request, { params }) {
         },
       },
       labels: { orderBy: { position: "asc" } },
+      sprints: { orderBy: { createdAt: "desc" } },
     },
   });
 
@@ -79,6 +85,25 @@ export async function GET(request, { params }) {
   });
 
   const { workspace, ...boardData } = board;
+
+  const [ghConn, linConn] = await Promise.all([
+    prisma.GitHubConnection.findUnique({
+      where: { workspaceId: board.workspaceId },
+      select: { boardId: true, repoOwner: true, repoName: true },
+    }),
+    prisma.linearConnection.findUnique({
+      where: { workspaceId: board.workspaceId },
+      select: { boardId: true, teamId: true },
+    }),
+  ]);
+  const ghTargetBoardId = ghConn
+    ? await resolveGithubTargetBoard(board.workspaceId, ghConn.boardId)
+    : null;
+  const linTargetBoardId = linConn
+    ? await resolveLinearTargetBoard(board.workspaceId, linConn.boardId)
+    : null;
+  boardData.githubTarget = Boolean(ghConn && ghConn.repoName && ghTargetBoardId === id);
+  boardData.linearTarget = Boolean(linConn && linConn.teamId && linTargetBoardId === id);
 
   // Backfill default labels for boards created before labels existed
   if (boardData.labels.length === 0) {

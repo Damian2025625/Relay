@@ -5,6 +5,8 @@ import { authorizeTask } from "@/lib/task-auth";
 import { notifyBoard } from "@/lib/pusher";
 import { logActivity, ACTIVITY_TYPES } from "@/lib/activity";
 import { notify, NOTIFICATION_TYPES } from "@/lib/notify";
+import { addIssueComment } from "@/lib/github";
+import { addLinearComment } from "@/lib/linear";
 
 export async function GET(request, { params }) {
   const session = await getSession(request);
@@ -71,6 +73,41 @@ export async function POST(request, { params }) {
     taskId: id,
     commentId: comment.id,
   });
+
+  // Bidirectional GitHub sync: sync comment to GitHub issue/PR thread
+  if (result.task.githubNumber && result.task.board?.workspaceId) {
+    prisma.GitHubConnection.findUnique({
+      where: { workspaceId: result.task.board.workspaceId },
+    }).then(async (conn) => {
+      if (conn?.token) {
+        const commenter = comment.author?.name || session.name || "Relay User";
+        const ghComment = `> **${commenter}** (via Relay):\n\n${comment.body}`;
+        try {
+          await addIssueComment(
+            conn.token,
+            conn.repoOwner,
+            conn.repoName,
+            result.task.githubNumber,
+            ghComment
+          );
+        } catch (err) {
+          console.error("Failed to post comment to GitHub:", err?.message || err);
+        }
+      }
+    }).catch(() => {});
+  }
+
+  // Bidirectional Linear sync: sync comment to Linear issue
+  if (result.task.linearId && result.task.board?.workspaceId) {
+    prisma.linearConnection.findUnique({
+      where: { workspaceId: result.task.board.workspaceId },
+    }).then(async (conn) => {
+      if (conn?.token) {
+        const commenter = comment.author?.name || session.name || "Relay User";
+        await addLinearComment(conn.token, result.task.linearId, `**${commenter}** (via Relay):\n\n${comment.body}`);
+      }
+    }).catch(() => {});
+  }
 
   // Mentions: resolve @Name / @email tokens against workspace members.
   try {

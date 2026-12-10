@@ -10,9 +10,12 @@ import { normalizePriority } from "@/lib/priority";
 import { notify, NOTIFICATION_TYPES, autoUnblockDependents } from "@/lib/notify";
 import { normalizeRepeat, isValidRepeat, spawnRecurringTask } from "@/lib/recurrence";
 import { parseFigmaUrl, fetchFigmaPreview } from "@/lib/figma";
+import { closeIssueOrPr, reopenIssueOrPr, updateIssueBody } from "@/lib/github";
+import { updateLinearIssueState, updateLinearIssueDescription } from "@/lib/linear";
 
 const taskInclude = {
   assignee: { select: { id: true, name: true, email: true, avatar: true } },
+  sprint: { select: { id: true, name: true, status: true } },
   createdBy: { select: { id: true, name: true, email: true, avatar: true } },
   approvalRequestedBy: { select: { id: true, name: true, email: true, avatar: true } },
   approvalApprover: { select: { id: true, name: true, email: true, avatar: true } },
@@ -75,7 +78,7 @@ export async function PATCH(request, { params }) {
 
   const { id } = await params;
   const body = await request.json();
-  const { title, description, dueDate, startDate, priority, estimate, assigneeId, columnId, position, labelIds, repeat, repeatEndsAt, figmaUrl } = body;
+  const { title, description, dueDate, startDate, priority, estimate, assigneeId, columnId, position, labelIds, repeat, repeatEndsAt, figmaUrl, sprintId } = body;
   if (repeat !== undefined && !isValidRepeat(repeat)) {
     return NextResponse.json({ error: "Invalid repeat value." }, { status: 400 });
   }
@@ -106,6 +109,23 @@ export async function PATCH(request, { params }) {
         figmaTitle: preview.title || null,
         figmaImage: preview.image || null,
       };
+      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
+        try {
+          const lConn = await prisma.linearConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (lConn?.token) {
+            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
+            await prisma.task.update({
+              where: { id },
+              data: { linearState: "Todo" },
+            });
+            updated.linearState = "Todo";
+          }
+        } catch (err) {
+          console.error("Failed to reopen Linear issue:", err?.message || err);
+        }
+      }
     }
   }
 
@@ -129,6 +149,23 @@ export async function PATCH(request, { params }) {
           { status: 400 }
         );
       }
+      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
+        try {
+          const lConn = await prisma.linearConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (lConn?.token) {
+            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
+            await prisma.task.update({
+              where: { id },
+              data: { linearState: "Todo" },
+            });
+            updated.linearState = "Todo";
+          }
+        } catch (err) {
+          console.error("Failed to reopen Linear issue:", err?.message || err);
+        }
+      }
     }
   }
 
@@ -140,6 +177,7 @@ export async function PATCH(request, { params }) {
     ...(priority !== undefined && { priority: normalizePriority(priority) }),
     ...(estimate !== undefined && { estimate: estimate === null || estimate === "" ? null : Number(estimate) }),
     ...(assigneeId !== undefined && { assigneeId: assigneeId || null }),
+    ...(sprintId !== undefined && { sprintId: sprintId || null }),
     ...(repeat !== undefined && { repeat: normalizeRepeat(repeat) }),
     ...(repeatEndsAt !== undefined && { repeatEndsAt: repeatEndsAt ? new Date(repeatEndsAt) : null }),
     ...(columnId !== undefined && { columnId }),
@@ -158,6 +196,7 @@ export async function PATCH(request, { params }) {
 
   const boardInclude = {
     assignee: { select: { id: true, name: true, email: true, avatar: true } },
+    sprint: { select: { id: true, name: true, status: true } },
     labels: { include: { label: { select: { id: true, name: true, color: true } } } },
     subtasks: { orderBy: { position: "asc" } },
     column: { select: { id: true, name: true, color: true, position: true } },
@@ -263,6 +302,49 @@ export async function PATCH(request, { params }) {
       ) {
         syncTaskDueDate(result.task.boardId, id).catch(() => {});
       }
+
+      /* Push description/checkbox edits out to GitHub or Linear */
+      if (changes.description && result.task.githubNumber && result.task.board?.workspaceId) {
+        prisma.GitHubConnection.findUnique({
+          where: { workspaceId: result.task.board.workspaceId },
+        }).then(async (conn) => {
+          if (conn?.token) {
+            await updateIssueBody(
+              conn.token,
+              conn.repoOwner,
+              conn.repoName,
+              result.task.githubNumber,
+              changes.description.to
+            );
+          }
+        }).catch(() => {});
+      }
+      if (changes.description && result.task.linearId && result.task.board?.workspaceId) {
+        prisma.linearConnection.findUnique({
+          where: { workspaceId: result.task.board.workspaceId },
+        }).then(async (conn) => {
+          if (conn?.token) {
+            await updateLinearIssueDescription(conn.token, result.task.linearId, changes.description.to);
+          }
+        }).catch(() => {});
+      }
+      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
+        try {
+          const lConn = await prisma.linearConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (lConn?.token) {
+            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
+            await prisma.task.update({
+              where: { id },
+              data: { linearState: "Todo" },
+            });
+            updated.linearState = "Todo";
+          }
+        } catch (err) {
+          console.error("Failed to reopen Linear issue:", err?.message || err);
+        }
+      }
     }
   }
 
@@ -282,9 +364,10 @@ export async function PATCH(request, { params }) {
   if (columnId && columnId !== prev?.columnId) {
     const newColumn = await prisma.column.findUnique({
       where: { id: columnId },
-      select: { type: true },
+      select: { type: true, name: true },
     });
-    if (newColumn?.type === "done") {
+    const isNewDone = newColumn?.type === "done" || newColumn?.name?.toLowerCase() === "done";
+    if (isNewDone) {
       const unblockResult = await autoUnblockDependents(id, session.userId);
       unblocked = unblockResult.unblocked;
       recurringTask = await spawnRecurringTask({
@@ -294,6 +377,96 @@ export async function PATCH(request, { params }) {
       });
       if (recurringTask) {
         notifyBoard(result.task.boardId, session.userId, { task: recurringTask });
+      }
+
+      // Bidirectional GitHub sync: If task is linked to GitHub issue/PR, close it
+      if (result.task.githubNumber && result.task.board?.workspaceId) {
+        try {
+          const conn = await prisma.GitHubConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (conn?.token) {
+            await closeIssueOrPr(
+              conn.token,
+              conn.repoOwner,
+              conn.repoName,
+              result.task.githubNumber,
+              result.task.githubType === "pr"
+            );
+            await prisma.task.update({
+              where: { id },
+              data: { githubState: "closed" },
+            });
+            updated.githubState = "closed";
+          }
+        } catch (err) {
+          console.error("Failed to close GitHub issue/pr:", err?.message || err);
+        }
+      }
+      // Bidirectional Linear sync: If task is linked to Linear issue, mark completed
+      if (result.task.linearId && result.task.board?.workspaceId) {
+        try {
+          const lConn = await prisma.linearConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (lConn?.token) {
+            await updateLinearIssueState(lConn.token, result.task.linearId, "completed");
+            await prisma.task.update({
+              where: { id },
+              data: { linearState: "Done" },
+            });
+            updated.linearState = "Done";
+          }
+        } catch (err) {
+          console.error("Failed to close Linear issue:", err?.message || err);
+        }
+      }
+    } else if (prev) {
+      // If moved away from Done column to an active column, reopen on GitHub
+      const prevColumn = await prisma.column.findUnique({
+        where: { id: prev.columnId },
+        select: { type: true, name: true },
+      });
+      const wasPrevDone = prevColumn?.type === "done" || prevColumn?.name?.toLowerCase() === "done";
+      if (wasPrevDone && result.task.githubNumber && result.task.board?.workspaceId) {
+        try {
+          const conn = await prisma.GitHubConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (conn?.token) {
+            await reopenIssueOrPr(
+              conn.token,
+              conn.repoOwner,
+              conn.repoName,
+              result.task.githubNumber,
+              result.task.githubType === "pr"
+            );
+            await prisma.task.update({
+              where: { id },
+              data: { githubState: "open" },
+            });
+            updated.githubState = "open";
+          }
+        } catch (err) {
+          console.error("Failed to reopen GitHub issue/pr:", err?.message || err);
+        }
+      }
+      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
+        try {
+          const lConn = await prisma.linearConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (lConn?.token) {
+            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
+            await prisma.task.update({
+              where: { id },
+              data: { linearState: "Todo" },
+            });
+            updated.linearState = "Todo";
+          }
+        } catch (err) {
+          console.error("Failed to reopen Linear issue:", err?.message || err);
+        }
       }
     }
   }
@@ -367,6 +540,23 @@ export async function DELETE(request, { params }) {
           calendarFetch(token.accessToken, `/calendars/${encodeURIComponent(link.calendarId || "primary")}/events/${link.eventId}`, {
             method: "DELETE",
           }).catch(() => {});
+        }
+      }
+      if (wasPrevDone && result.task.linearId && result.task.board?.workspaceId) {
+        try {
+          const lConn = await prisma.linearConnection.findUnique({
+            where: { workspaceId: result.task.board.workspaceId },
+          });
+          if (lConn?.token) {
+            await updateLinearIssueState(lConn.token, result.task.linearId, "unstarted");
+            await prisma.task.update({
+              where: { id },
+              data: { linearState: "Todo" },
+            });
+            updated.linearState = "Todo";
+          }
+        } catch (err) {
+          console.error("Failed to reopen Linear issue:", err?.message || err);
         }
       }
     }

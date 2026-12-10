@@ -323,8 +323,16 @@ export default function Sidebar({ user, workspaces = [], activeWorkspaceId, onSe
           }`}
           title={user?.name || "User"}
         >
-          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-semibold text-white shadow-xs">
-            {user?.name?.charAt(0)?.toUpperCase() || "U"}
+          <span
+            style={user?.avatar?.startsWith("#") ? { backgroundColor: user.avatar } : {}}
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-[12px] font-semibold text-white shadow-xs"
+          >
+            {user?.avatar && !user.avatar.startsWith("#") ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.avatar} alt="" className="h-full w-full object-cover" />
+            ) : (
+              user?.name?.charAt(0)?.toUpperCase() || "U"
+            )}
           </span>
           {!isCollapsed && (
             <>

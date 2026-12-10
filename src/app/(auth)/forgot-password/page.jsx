@@ -2,10 +2,40 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, Mail, Loader2, CheckCircle2 } from "lucide-react";
 
 export default function ForgotPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!email.trim() || loading) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSubmitted(true);
+      } else {
+        setError(data.error || "Failed to send reset link. Please try again.");
+      }
+    } catch {
+      setError("Something went wrong. Please check your connection.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <>
@@ -27,17 +57,41 @@ export default function ForgotPasswordPage() {
         Forgot password?
       </h1>
       <p className="mt-1.5 text-[14px] text-muted">
-        Enter your email and we&apos;ll send you a reset link.
+        Enter your email and we&apos;ll send you a link to reset your password.
       </p>
 
+      {error && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[13px] text-red-600 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-400">
+          {error}
+        </div>
+      )}
+
       {submitted ? (
-        <div className="mt-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3.5">
-          <p className="text-[13px] font-medium text-green-800">
-            Check your inbox. We sent a reset link to your email.
-          </p>
+        <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 size={20} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-[14px] font-semibold text-emerald-900 dark:text-emerald-300">
+                Check your inbox
+              </p>
+              <p className="mt-1 text-[13px] text-emerald-800/80 dark:text-emerald-400/80 leading-relaxed">
+                If an account exists for <strong className="text-emerald-950 dark:text-emerald-200">{email}</strong>, you will receive an email with instructions to reset your password.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-emerald-200/60 dark:border-emerald-900/30 flex justify-between items-center text-[12px]">
+            <span className="text-muted">Didn&apos;t get the email?</span>
+            <button
+              type="button"
+              onClick={() => { setSubmitted(false); }}
+              className="font-medium text-brand hover:underline"
+            >
+              Try another email
+            </button>
+          </div>
         </div>
       ) : (
-        <form className="mt-6 flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); setSubmitted(true); }}>
+        <form className="mt-6 flex flex-col gap-3.5" onSubmit={handleSubmit}>
           {/* Email */}
           <div>
             <label htmlFor="email" className="block text-[13px] font-semibold text-ink">
@@ -46,6 +100,8 @@ export default function ForgotPasswordPage() {
             <input
               id="email"
               type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
               required
               className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-[14px] text-ink placeholder:text-[#C4C4C4] transition-colors focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
@@ -55,9 +111,10 @@ export default function ForgotPasswordPage() {
           {/* Submit */}
           <button
             type="submit"
-            className="mt-0.5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700"
+            disabled={loading || !email.trim()}
+            className="mt-0.5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
           >
-            <Mail size={15} />
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <Mail size={15} />}
             Send reset link
           </button>
         </form>

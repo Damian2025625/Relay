@@ -89,11 +89,15 @@ import NewTaskModal, { CustomDropdown, AssigneeDropdown } from "./NewTaskModal";
 import DatePicker from "./DatePicker";
 import TaskDetailModal from "./TaskDetailModal";
 import LabelManagerModal from "./LabelManagerModal";
+import SprintModal from "./SprintModal";
 import CommandPalette from "./CommandPalette";
 import { ToastContainer } from "./Toast";
 import { subscribeChannel } from "@/lib/realtime-client";
 
-function taskMatchesFilters(task, { labelIds = [], assigneeId = "", dueFrom = "", dueTo = "", columnIds = [], priority = "" } = {}) {
+function taskMatchesFilters(task, { labelIds = [], assigneeId = "", dueFrom = "", dueTo = "", columnIds = [], priority = "", sprintId = "" } = {}) {
+  if (sprintId === "backlog") {
+    if (task.sprintId) return false;
+  } else if (sprintId && task.sprintId !== sprintId) return false;
   if (labelIds.length > 0 && !(task.labels || []).some((l) => labelIds.includes(l.id))) return false;
   if (assigneeId === "me") {
     if (!task.assigneeId) return false;
@@ -330,17 +334,44 @@ function TaskCard({ task, onClick, onToggleComplete, doneColumnId, currentColumn
             </span>
           )}
           {task.githubNumber != null && (
-            <span
-              className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${task.githubState === "open"
-                  ? "bg-green-50 text-green-700"
+            <a
+              href={task.githubUrl || undefined}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold transition-transform hover:scale-105 ${task.githubState === "open"
+                  ? "bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-300"
                   : task.githubState === "merged"
-                    ? "bg-purple-50 text-purple-700"
+                    ? "bg-purple-100 text-purple-800 dark:bg-purple-950/40 dark:text-purple-300"
                     : "bg-surface text-muted"
                 }`}
-              title={`${task.githubType === "pr" ? "Pull request" : "Issue"} #${task.githubNumber} (${task.githubState})`}
+              title={`${task.githubType === "pr" ? "Pull request" : "Issue"} #${task.githubNumber} (${task.githubState}) · Click to open on GitHub`}
             >
-              {task.githubType === "pr" ? <GitPullRequest size={10} className="shrink-0" /> : <CircleDot size={10} className="shrink-0" />}
-              #{task.githubNumber}
+              {task.githubType === "pr" ? <GitPullRequest size={11} className="shrink-0" /> : <CircleDot size={11} className="shrink-0" />}
+              <span>#{task.githubNumber}</span>
+              <span className="capitalize opacity-80">· {task.githubState || "open"}</span>
+            </a>
+          )}
+          {task.linearIdentifier && (
+            <a
+              href={task.linearUrl || undefined}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-semibold text-[#5E6AD2] transition-transform hover:scale-105"
+              title={`Linear issue ${task.linearIdentifier} (${task.linearState || "Open"}) · Click to open in Linear`}
+            >
+              <span>{task.linearIdentifier}</span>
+              {task.linearState && <span className="opacity-80">· {task.linearState}</span>}
+            </a>
+          )}
+          {task.sprint && (
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand"
+              title={`Sprint: ${task.sprint.name}`}
+            >
+              <Zap size={10} className="shrink-0" />
+              {task.sprint.name}
             </span>
           )}
           {isBlocked && (
@@ -429,7 +460,7 @@ function SortableTask({ task, disabled, onOpen, onToggleComplete, doneColumnId, 
   );
 }
 
-function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpenTask, onToggleComplete, doneColumnId, filters = {}, sortBy = "manual", sortDir = "asc", canManageColumns = false, canDeleteFullColumns = false, onUpdateColumn, onDeleteColumn, columnPalette, collapsed = false, onToggleCollapse, workspaceId, onGitHubSynced, selectMode, selectedIds, onToggleSelect }) {
+function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpenTask, onToggleComplete, doneColumnId, filters = {}, sortBy = "manual", sortDir = "asc", canManageColumns = false, canDeleteFullColumns = false, onUpdateColumn, onDeleteColumn, columnPalette, collapsed = false, onToggleCollapse, selectMode, selectedIds, onToggleSelect }) {
   const { setNodeRef: setDroppableRef, isOver } = useDroppable({ id: column.id });
   const {
     attributes,
@@ -445,9 +476,6 @@ function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpen
   const [wipOpen, setWipOpen] = useState(false);
   const [wipDraft, setWipDraft] = useState("");
   const [renaming, setRenaming] = useState(null); // draft name while renaming
-  const [ghOpen, setGhOpen] = useState(false);
-  const [ghSyncing, setGhSyncing] = useState(false);
-  const [ghStatus, setGhStatus] = useState("");
   const [typeOpen, setTypeOpen] = useState(false);
   const menuAreaRef = useRef(null);
   const renameRef = useRef(null);
@@ -472,20 +500,19 @@ function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpen
 
   // Close this column's menu when clicking outside it
   useEffect(() => {
-    if (!menuOpen && !colorPickerOpen && !wipOpen && !ghOpen && renaming === null) return;
+    if (!menuOpen && !colorPickerOpen && !wipOpen && !typeOpen && renaming === null) return;
     function onDown(e) {
       if (menuAreaRef.current && !menuAreaRef.current.contains(e.target)) {
         setMenuOpen(false);
         setColorPickerOpen(false);
         setWipOpen(false);
-        setGhOpen(false);
         setTypeOpen(false);
         setRenaming(null);
       }
     }
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [menuOpen, colorPickerOpen, wipOpen, ghOpen, typeOpen, renaming]);
+  }, [menuOpen, colorPickerOpen, wipOpen, typeOpen, renaming]);
 
   function commitRename() {
     if (renaming?.trim() && renaming !== column.name) {
@@ -670,14 +697,6 @@ function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpen
                       {column.type === "todo" ? "To Do" : column.type === "in_progress" ? "In Progress" : column.type === "done" ? "Done" : "None"}
                     </span>
                   </button>
-                  <button
-                    onClick={() => { setMenuOpen(false); setGhStatus(""); setGhOpen(true); }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface"
-                  >
-                    <GithubIcon size={13} />
-                    GitHub sync
-                    {column.githubSync && <Check size={13} className="ml-auto text-brand" />}
-                  </button>
                   <div className="my-1 border-t border-line" />
                   <button
                     onClick={() => { setMenuOpen(false); onDeleteColumn?.(column); }}
@@ -762,104 +781,6 @@ function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpen
                       </button>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {/* GitHub sync panel */}
-              {ghOpen && (
-                <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded-xl border border-line bg-card p-3 shadow-xl">
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">GitHub sync</p>
-                  {column.githubSync ? (
-                    <>
-                      <p className="mb-2 text-[12px] leading-5 text-muted">
-                        Auto-syncing open issues and PRs from the connected repo.
-                      </p>
-                      {ghStatus && <p className="mb-2 text-[12px] text-brand">{ghStatus}</p>}
-                      <div className="flex gap-2">
-                        <button
-                          onClick={async () => {
-                            setGhSyncing(true);
-                            setGhStatus("");
-                            try {
-                              const res = await fetch("/api/github/sync", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ workspaceId, columnId: column.id, boardId: column.boardId }),
-                              });
-                              const text = await res.text();
-                              const data = text ? JSON.parse(text) : {};
-                              if (res.ok) {
-                                setGhStatus(`Synced: ${data.created} new, ${data.total} total.`);
-                                onGitHubSynced?.();
-                              } else {
-                                setGhStatus(data.error || "Sync failed.");
-                              }
-                            } catch {
-                              setGhStatus("Sync failed.");
-                            }
-                            setGhSyncing(false);
-                          }}
-                          disabled={ghSyncing}
-                          className="flex-1 rounded-lg bg-brand py-1.5 text-center text-[12px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-                        >
-                          {ghSyncing ? "Syncing..." : "Sync now"}
-                        </button>
-                        <button
-                          onClick={async () => {
-                            try {
-                              await fetch(`/api/github/sync?columnId=${column.id}`, { method: "DELETE" });
-                              onGitHubSynced?.();
-                            } catch { }
-                            setGhOpen(false);
-                          }}
-                          className="rounded-lg border border-line px-3 py-1.5 text-center text-[12px] font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
-                        >
-                          Disable
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <p className="mb-3 text-[12px] leading-5 text-muted">
-                        Pull all open issues and PRs from the connected GitHub repo into this column. They update automatically.
-                      </p>
-                      {ghStatus && <p className="mb-2 text-[12px] text-red-600">{ghStatus}</p>}
-                      <button
-                        onClick={async () => {
-                          setGhSyncing(true);
-                          setGhStatus("");
-                          try {
-                            const res = await fetch("/api/github/sync", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ workspaceId, columnId: column.id, boardId: column.boardId }),
-                            });
-                            const text = await res.text();
-                            const data = text ? JSON.parse(text) : {};
-                            if (res.ok) {
-                              setGhStatus(`Synced: ${data.created} new, ${data.total} total.`);
-                              onGitHubSynced?.();
-                            } else {
-                              setGhStatus(data.error || "Sync failed.");
-                            }
-                          } catch {
-                            setGhStatus("Sync failed.");
-                          }
-                          setGhSyncing(false);
-                        }}
-                        disabled={ghSyncing}
-                        className="w-full rounded-lg bg-brand py-1.5 text-center text-[12px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-                      >
-                        {ghSyncing ? "Syncing..." : "Enable sync"}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    onClick={() => setGhOpen(false)}
-                    className="mt-2 w-full rounded-lg py-1 text-center text-[12px] font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
-                  >
-                    Close
-                  </button>
                 </div>
               )}
 
@@ -1301,10 +1222,11 @@ function GanttView({ board, onOpenTask, filters = {} }) {
                       {task.assignee ? (
                         <>
                           <span
+                            style={task.assignee.avatar?.startsWith("#") ? { backgroundColor: task.assignee.avatar, color: "#fff" } : {}}
                             className="flex h-5 w-5 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-[8.5px] font-bold text-brand"
                             title={task.assignee.name || task.assignee.email}
                           >
-                            {task.assignee.avatar ? (
+                            {task.assignee.avatar && !task.assignee.avatar.startsWith("#") ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={task.assignee.avatar} alt="" className="h-full w-full object-cover" />
                             ) : (
@@ -1937,6 +1859,10 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   const [filterDueTo, setFilterDueTo] = useState("");
   const [filterColumnIds, setFilterColumnIds] = useState([]);
   const [filterPriority, setFilterPriority] = useState("");
+  const [filterSprintId, setFilterSprintId] = useState("");
+  const [sprintMenuOpen, setSprintMenuOpen] = useState(false);
+  const [sprintModalOpen, setSprintModalOpen] = useState(false);
+  const sprintMenuRef = useRef(null);
   const [sortBy, setSortBy] = useState("manual");
   const [sortDir, setSortDir] = useState("asc");
   const [savedViews, setSavedViews] = useState([]);
@@ -2048,7 +1974,19 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
           }
           return col;
         });
-        if (!found) return prev;
+        if (!found) {
+          // If the task was newly created in a column on this board
+          const colExists = prev.columns.some((c) => c.id === task.columnId);
+          if (colExists) {
+            return {
+              ...prev,
+              columns: prev.columns.map((c) =>
+                c.id === task.columnId ? { ...c, tasks: [...c.tasks, task] } : c
+              ),
+            };
+          }
+          return prev;
+        }
         return { ...prev, columns };
       });
       return true;
@@ -2131,37 +2069,82 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
 
   useEffect(() => { loadBoard(); }, [loadBoard]);
 
-  // Auto-sync GitHub every 60s while the board is open
-  const syncGitHub = useCallback(async () => {
-    if (!board || !workspaceId) return;
-    const syncedCols = board.columns.filter((c) => c.githubSync);
-    if (syncedCols.length === 0) return;
-    let changed = false;
-    for (const col of syncedCols) {
-      try {
-        const res = await fetch("/api/github/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ workspaceId, columnId: col.id, boardId }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.created > 0 || data.updated > 0 || data.closed > 0) changed = true;
-        }
-      } catch { }
-    }
-    if (changed && !draggingRef.current) refreshBoard();
-  }, [board, workspaceId, boardId, refreshBoard]);
+  // Auto-sync GitHub every 30s while the board is open, and on window focus
+  const shouldSyncGitHub = Boolean(board?.githubTarget || board?.columns?.some((c) => c.githubSync));
+  const ghSyncingRef = useRef(false);
 
-  // Sync once on load, then poll every 60s
+  const syncGitHub = useCallback(async () => {
+    if (!shouldSyncGitHub || !workspaceId || !boardId || ghSyncingRef.current) return;
+    ghSyncingRef.current = true;
+    try {
+      const res = await fetch("/api/github/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, boardId }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if ((data.created > 0 || data.updated > 0 || data.closed > 0) && !draggingRef.current) {
+          refreshBoard();
+        }
+      }
+    } catch { }
+    ghSyncingRef.current = false;
+  }, [shouldSyncGitHub, workspaceId, boardId, refreshBoard]);
+
+  // Sync on load, on window focus, and poll periodically
   useEffect(() => {
-    if (!board) return;
-    const hasSync = board.columns.some((c) => c.githubSync);
-    if (!hasSync) return;
+    if (!shouldSyncGitHub) return;
     syncGitHub();
-    const interval = setInterval(syncGitHub, 60000);
-    return () => clearInterval(interval);
-  }, [board, syncGitHub]);
+    const interval = setInterval(syncGitHub, 30000);
+
+    function onWindowFocus() {
+      syncGitHub();
+    }
+    window.addEventListener("focus", onWindowFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onWindowFocus);
+    };
+  }, [shouldSyncGitHub, syncGitHub]);
+
+  // Auto-sync Linear every 30s while the board is open, and on window focus
+  const shouldSyncLinear = Boolean(board?.linearTarget || board?.columns?.some((c) => c.linearSync));
+  const linearSyncingRef = useRef(false);
+
+  const syncLinear = useCallback(async () => {
+    if (!shouldSyncLinear || !workspaceId || !boardId || linearSyncingRef.current) return;
+    linearSyncingRef.current = true;
+    try {
+      const res = await fetch("/api/linear/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, boardId }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if ((data.created > 0 || data.updated > 0 || data.closed > 0) && !draggingRef.current) {
+          refreshBoard();
+        }
+      }
+    } catch { }
+    linearSyncingRef.current = false;
+  }, [shouldSyncLinear, workspaceId, boardId, refreshBoard]);
+
+  useEffect(() => {
+    if (!shouldSyncLinear) return;
+    syncLinear();
+    const interval = setInterval(syncLinear, 30000);
+    function onWindowFocus() {
+      syncLinear();
+    }
+    window.addEventListener("focus", onWindowFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onWindowFocus);
+    };
+  }, [shouldSyncLinear, syncLinear]);
 
   // Column collapse state: persisted per board in localStorage
   useEffect(() => {
@@ -2318,6 +2301,16 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     return () => document.removeEventListener("mousedown", onDown);
   }, [filterOpen]);
 
+  // Close sprint menu on outside click
+  useEffect(() => {
+    if (!sprintMenuOpen) return;
+    function onDown(e) {
+      if (sprintMenuRef.current && !sprintMenuRef.current.contains(e.target)) setSprintMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [sprintMenuOpen]);
+
   // Close views dropdown on outside click
   useEffect(() => {
     if (!viewsOpen) return;
@@ -2414,6 +2407,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     dueTo: filterDueTo,
     columnIds: filterColumnIds,
     priority: filterPriority,
+    sprintId: filterSprintId,
   };
   const hasActiveFilters =
     activeLabelIds.length > 0 ||
@@ -2421,7 +2415,8 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     !!filterDueFrom ||
     !!filterDueTo ||
     filterColumnIds.length > 0 ||
-    !!filterPriority;
+    !!filterPriority ||
+    !!filterSprintId;
 
   function clearAllFilters() {
     setActiveLabelIds([]);
@@ -2430,6 +2425,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     setFilterDueTo("");
     setFilterColumnIds([]);
     setFilterPriority("");
+    setFilterSprintId("");
   }
 
   // ---- Saved views ----
@@ -3009,6 +3005,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
           }
           boardId={boardId}
           boards={boards}
+          sprints={board.sprints || []}
           boardLabels={board.labels || []}
           members={members}
           onClose={() => setDetailTaskId(null)}
@@ -3022,6 +3019,19 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
       )}
 
       {/* Label manager modal (admin+) */}
+      <SprintModal
+        open={sprintModalOpen}
+        onClose={() => setSprintModalOpen(false)}
+        boardId={boardId}
+        sprints={board.sprints || []}
+        tasks={board.columns.flatMap((c) => c.tasks)}
+        doneColumnIds={board.columns.filter((c) => c.type === "done" || c.name.toLowerCase() === "done").map((c) => c.id)}
+        canEdit={canCreateTask}
+        onChanged={refreshBoard}
+        onSelectSprintFilter={(id) => setFilterSprintId(id)}
+        onToast={setToast}
+      />
+
       <LabelManagerModal
         open={labelManagerOpen}
         boardId={boardId}
@@ -3304,6 +3314,73 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
                 <Maximize2 size={13} />
                 <span className="hidden sm:inline">Focus</span>
               </button>
+
+              {/* Sprints */}
+              <div className="relative" ref={sprintMenuRef}>
+                <button
+                  onClick={() => setSprintMenuOpen(!sprintMenuOpen)}
+                  className={`flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors sm:px-3 ${
+                    filterSprintId || sprintMenuOpen
+                      ? "border-brand/40 bg-brand/5 text-brand"
+                      : "border-line bg-card text-muted hover:bg-surface hover:text-ink"
+                  }`}
+                >
+                  <Zap size={13} />
+                  <span className="hidden sm:inline">
+                    {filterSprintId === "backlog"
+                      ? "Backlog"
+                      : filterSprintId
+                        ? (board.sprints || []).find((s) => s.id === filterSprintId)?.name || "Sprint"
+                        : "Sprints"}
+                  </span>
+                  {!filterSprintId && (board.sprints || []).some((s) => s.status === "active") && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-green-500" title="Active sprint running" />
+                  )}
+                </button>
+                {sprintMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-1.5 w-60 rounded-xl border border-line bg-card py-1 shadow-lg">
+                    <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      Filter by Sprint
+                    </p>
+                    <button
+                      onClick={() => { setFilterSprintId(""); setSprintMenuOpen(false); }}
+                      className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-[12px] hover:bg-surface ${!filterSprintId ? "font-semibold text-brand" : "text-ink"}`}
+                    >
+                      <span>All tasks</span>
+                      {!filterSprintId && <Check size={12} className="text-brand" />}
+                    </button>
+                    <button
+                      onClick={() => { setFilterSprintId("backlog"); setSprintMenuOpen(false); }}
+                      className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-[12px] hover:bg-surface ${filterSprintId === "backlog" ? "font-semibold text-brand" : "text-ink"}`}
+                    >
+                      <span>Backlog (No sprint)</span>
+                      {filterSprintId === "backlog" && <Check size={12} className="text-brand" />}
+                    </button>
+                    {(board.sprints || []).length > 0 && <div className="my-1 border-t border-line" />}
+                    {(board.sprints || []).map((s) => (
+                      <button
+                        key={s.id}
+                        onClick={() => { setFilterSprintId(s.id); setSprintMenuOpen(false); }}
+                        className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[12px] hover:bg-surface ${filterSprintId === s.id ? "font-semibold text-brand" : "text-ink"}`}
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          {s.status === "active" && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-green-500" />}
+                          <span className="truncate">{s.name}</span>
+                        </span>
+                        <span className="text-[10px] capitalize text-muted">{s.status}</span>
+                      </button>
+                    ))}
+                    <div className="my-1 border-t border-line" />
+                    <button
+                      onClick={() => { setSprintMenuOpen(false); setSprintModalOpen(true); }}
+                      className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold text-brand hover:bg-surface"
+                    >
+                      <Zap size={12} />
+                      Manage sprints...
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Saved views */}
               <div className="relative" ref={viewsMenuRef}>
@@ -3611,10 +3688,16 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
         >
           <div className={`flex min-h-0 flex-1 gap-4 overflow-x-auto snap-x snap-mandatory sm:snap-none scroll-p-4 sm:scroll-p-6 transition-[padding,background-color] duration-300 ease-in-out ${focusMode ? "focus-canvas p-4 pb-24 sm:p-6" : "p-4 sm:p-6"}`}>
             <SortableContext
-              items={[...board.columns].sort((a, b) => a.position - b.position).map((c) => c.id)}
+              items={[...board.columns]
+                .filter((c) => !(c.githubSync && c.tasks.length === 0) && !(c.linearSync && c.tasks.length === 0))
+                .sort((a, b) => a.position - b.position)
+                .map((c) => c.id)}
               strategy={horizontalListSortingStrategy}
             >
-              {[...board.columns].sort((a, b) => a.position - b.position).map((column) => (
+              {[...board.columns]
+                .filter((c) => !(c.githubSync && c.tasks.length === 0) && !(c.linearSync && c.tasks.length === 0))
+                .sort((a, b) => a.position - b.position)
+                .map((column) => (
                 <Column
                   key={column.id}
                   column={{ ...column, boardId }}
@@ -3635,8 +3718,6 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
                   columnPalette={COLUMN_PALETTE}
                   collapsed={!!collapsedCols[column.id]}
                   onToggleCollapse={toggleCollapse}
-                  workspaceId={workspaceId}
-                  onGitHubSynced={loadBoard}
                   selectMode={selectMode}
                   selectedIds={selectedIds}
                   onToggleSelect={toggleSelectTask}

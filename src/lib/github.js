@@ -60,9 +60,44 @@ export async function listPulls(token, owner, repo) {
     htmlUrl: p.html_url,
     body: p.body || null,
     draft: p.draft,
+    headRef: p.head?.ref || null,
     createdAt: p.created_at,
     user: p.user?.login,
   }));
+}
+
+export async function closeIssueOrPr(token, owner, repo, number, isPr = false) {
+  const path = isPr ? `/repos/${owner}/${repo}/pulls/${number}` : `/repos/${owner}/${repo}/issues/${number}`;
+  return githubFetch(token, path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ state: "closed" }),
+  });
+}
+
+export async function reopenIssueOrPr(token, owner, repo, number, isPr = false) {
+  const path = isPr ? `/repos/${owner}/${repo}/pulls/${number}` : `/repos/${owner}/${repo}/issues/${number}`;
+  return githubFetch(token, path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ state: "open" }),
+  });
+}
+
+export async function addIssueComment(token, owner, repo, number, commentBody) {
+  return githubFetch(token, `/repos/${owner}/${repo}/issues/${number}/comments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body: commentBody }),
+  });
+}
+
+export async function updateIssueBody(token, owner, repo, number, body) {
+  return githubFetch(token, `/repos/${owner}/${repo}/issues/${number}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body: body || "" }),
+  });
 }
 
 export async function testToken(token) {

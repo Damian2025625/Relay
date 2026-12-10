@@ -7,7 +7,7 @@ import {
   MessageSquare, Paperclip, Upload, Link2, Copy, FolderInput, Flag, Clock,
   History, FlagTriangleRight, CircleDot, Download, Ban, Eye, EyeOff,
   ClipboardCheck, CheckCircle2, XCircle, FileText, AlignLeft, AlertTriangle,
-  Repeat, ExternalLink, Loader2, Timer, Sparkles,
+  Repeat, ExternalLink, Loader2, Timer, Sparkles, Zap,
 } from "lucide-react";
 import DatePicker from "./DatePicker";
 import FigmaIcon from "./FigmaIcon";
@@ -203,7 +203,7 @@ function SectionHeader({ icon: Icon, title, extra }) {
 
 export default function TaskDetailModal({
   open, task, column, onClose, onChanged, onTaskUpdate, canEdit,
-  boardLabels = [], members = [], boardId, boards = [], onDeleted, onDuplicated, onMovedBoard, onToast,
+  boardLabels = [], members = [], boardId, boards = [], sprints = [], onDeleted, onDuplicated, onMovedBoard, onToast,
 }) {
   const [myId, setMyId] = useState(null);
   const myIdFetchedRef = useRef(false);
@@ -737,6 +737,69 @@ export default function TaskDetailModal({
       setLabelIds(prev);
       onTaskUpdate?.(task.id, { labels: prevLabels });
       onToast?.({ message: "Failed to update label.", type: "error" });
+    }
+  }
+
+  async function changeSprint(nextSprintId) {
+    if (!canEdit || !task) return;
+    const prevSprintId = task.sprintId || null;
+    const prevSprint = task.sprint || null;
+    const nextSprint = sprints.find((s) => s.id === nextSprintId) || null;
+    onTaskUpdate?.(task.id, {
+      sprintId: nextSprintId || null,
+      sprint: nextSprint ? { id: nextSprint.id, name: nextSprint.name, status: nextSprint.status } : null,
+    });
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sprintId: nextSprintId || null }),
+      });
+      if (!res.ok) {
+        onTaskUpdate?.(task.id, { sprintId: prevSprintId, sprint: prevSprint });
+        onToast?.({ message: "Failed to update sprint.", type: "error" });
+      }
+    } catch {
+      onTaskUpdate?.(task.id, { sprintId: prevSprintId, sprint: prevSprint });
+      onToast?.({ message: "Failed to update sprint.", type: "error" });
+    }
+  }
+
+  async function toggleChecklistItem(itemText, nextChecked) {
+    if (!canEdit || !task?.description) return;
+    const prevDesc = task.description;
+    const lines = prevDesc.split(/\r?\n/);
+    let replaced = false;
+    const nextLines = lines.map((line) => {
+      if (replaced) return line;
+      const m = line.match(/^(\s*(?:[-*+]|\d+\.)\s+)\[([ xX])\](\s+)(.*)$/);
+      if (m && m[4].trim() === itemText.trim()) {
+        replaced = true;
+        return `${m[1]}[${nextChecked ? "x" : " "}]${m[3]}${m[4]}`;
+      }
+      return line;
+    });
+    if (!replaced) return;
+    const nextDesc = nextLines.join("\n");
+
+    setDraftDescription(nextDesc);
+    onTaskUpdate?.(task.id, { description: nextDesc });
+
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: nextDesc }),
+      });
+      if (!res.ok) {
+        setDraftDescription(prevDesc);
+        onTaskUpdate?.(task.id, { description: prevDesc });
+        onToast?.({ message: "Failed to update checklist.", type: "error" });
+      }
+    } catch {
+      setDraftDescription(prevDesc);
+      onTaskUpdate?.(task.id, { description: prevDesc });
+      onToast?.({ message: "Failed to update checklist.", type: "error" });
     }
   }
 
@@ -1345,6 +1408,35 @@ export default function TaskDetailModal({
                           {formatBadgeDate(task.startDate)}
                         </span>
                       )}
+                      {(sprints.length > 0 || task.sprint) && (
+                        canEdit ? (
+                          <div className="w-40">
+                            <CustomDropdown
+                              compact
+                              value={task.sprintId || ""}
+                              options={[
+                                { id: "", label: "Backlog (No sprint)" },
+                                ...sprints.map((s) => ({
+                                  id: s.id,
+                                  label: `${s.name} (${s.status})`,
+                                })),
+                              ]}
+                              onChange={(val) => changeSprint(val)}
+                              renderLeading={(opt) => (
+                                <Zap
+                                  size={11}
+                                  className={opt.id ? "shrink-0 text-brand" : "shrink-0 text-muted"}
+                                />
+                              )}
+                            />
+                          </div>
+                        ) : task.sprint ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand">
+                            <Zap size={11} className="shrink-0" />
+                            {task.sprint.name}
+                          </span>
+                        ) : null
+                      )}
                       {task.dueDate && (
                         <span
                           className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${column?.type !== "done" && isTaskOverdue(task.dueDate)
@@ -1603,7 +1695,10 @@ export default function TaskDetailModal({
                     <div>
                       <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Description</p>
                       <div className="mt-2">
-                        <Markdown content={task.description} />
+                        <Markdown
+                          content={task.description}
+                          onToggleChecklist={canEdit ? toggleChecklistItem : undefined}
+                        />
                       </div>
                     </div>
                   )

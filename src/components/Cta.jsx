@@ -18,7 +18,7 @@ export default function Cta() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Link
                 href="/signup"
-                className="inline-flex h-[52px] items-center gap-2 rounded-[10px] bg-card px-7 text-[13px] font-semibold text-brand transition-colors hover:bg-gray-50 dark:hover:bg-white/10"
+                className="inline-flex h-[52px] items-center gap-2 rounded-[10px] bg-white px-7 text-[13px] font-semibold text-brand transition-colors hover:bg-white/90"
               >
                 Start for free
                 <ArrowRight size={18} strokeWidth={2} />
