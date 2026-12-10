@@ -14,7 +14,7 @@ A project management and team collaboration platform built with Next.js, Prisma,
 
 </div>
 
-![Relay Kanban board with drag-and-drop columns, sprint progress bar, and live task updates](/images/Board.png)
+![Relay Kanban board with drag-and-drop columns, sprint progress bar, and live task updates](./public/images/Board.png)
 
 ## Why Relay
 
