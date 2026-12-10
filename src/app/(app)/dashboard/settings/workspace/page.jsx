@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, Save, Users, Trash2, ExternalLink, Shield } from "lucide-react";
 import { useDashboard } from "../../context";
@@ -13,6 +13,22 @@ import LinearConnect from "@/components/dashboard/LinearConnect";
 
 export default function WorkspaceSettingsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const github = searchParams.get("github");
+    if (github === "connected") setToast("GitHub connected.");
+    else if (github === "denied") setToast({ message: "GitHub was not connected.", type: "error" });
+    else if (github === "error") setToast({ message: "GitHub could not be connected.", type: "error" });
+  }, [searchParams, setToast]);
+
+  useEffect(() => {
+    const linear = searchParams.get("linear");
+    if (linear === "connected") setToast("Linear connected.");
+    else if (linear === "denied") setToast({ message: "Linear was not connected.", type: "error" });
+    else if (linear === "error") setToast({ message: "Linear could not be connected.", type: "error" });
+  }, [searchParams, setToast]);
+
   const { workspaces, activeWorkspaceId, setActiveWorkspaceId, loadWorkspaces } = useDashboard();
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null;
   const role = activeWorkspace?.role;

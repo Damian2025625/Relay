@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, Clock, ShieldAlert, AlertTriangle } from "lucide-react";
 
+function isAbsolutePath(path) {
+  return path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\");
+}
+
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5">
@@ -86,7 +90,9 @@ function LoginContent() {
         return;
       }
 
-      router.push(redirect);
+      if (isAbsolutePath(redirect)) {
+        router.push(redirect);
+      }
     } catch {
       setError("Something went wrong. Please try again.");
       setLoading(false);

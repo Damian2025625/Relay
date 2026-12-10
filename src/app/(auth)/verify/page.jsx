@@ -6,6 +6,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
+function isAbsolutePath(path) {
+  return path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\");
+}
+
 function VerifyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -80,7 +84,7 @@ function VerifyContent() {
         return;
       }
 
-      if (redirect) {
+      if (redirect && isAbsolutePath(redirect)) {
         router.push(redirect);
       } else {
         router.push("/workspace");

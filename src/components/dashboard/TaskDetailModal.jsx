@@ -1152,6 +1152,9 @@ export default function TaskDetailModal({
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="relative flex h-[100dvh] w-full flex-col rounded-none border-line bg-card sm:my-auto sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:max-w-[540px] sm:rounded-2xl sm:border sm:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.18)] lg:max-w-[720px]"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === "Escape" && onClose()}
+          role="dialog"
+          aria-modal="true"
           >
             {/* Header */}
             <div className="relative z-20 flex-shrink-0 border-b border-line bg-gradient-to-b from-[#F8FAFF] to-white dark:from-[#080808] dark:to-black px-6 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] pb-5 sm:rounded-t-2xl sm:pt-6">
@@ -1234,6 +1237,7 @@ export default function TaskDetailModal({
                 )}
                 <button
                   onClick={onClose}
+                  aria-label="Close task"
                   className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink"
                 >
                   <X size={16} />
@@ -1320,7 +1324,7 @@ export default function TaskDetailModal({
                   )}
 
                   {!editing && task.priority && task.priority !== "none" && (
-                    <PriorityPicker value={task.priority} onChange={() => { }} />
+                    <PriorityPicker value={task.priority} onChange={setDraftPriority} />
                   )}
 
                   {!editing && task.estimate != null && task.estimate !== "" && (
@@ -1602,7 +1606,7 @@ export default function TaskDetailModal({
             </div>
 
             {/* Tabs */}
-            <div className="flex flex-shrink-0 items-center gap-1 border-b border-line bg-card px-6 pt-3">
+            <div className="flex flex-shrink-0 items-center gap-1 border-b border-line bg-card px-6 pt-3" role="tablist">
               {[
                 { id: "details", label: "Details" },
                 { id: "comments", label: "Comments", count: comments.length },
@@ -1610,6 +1614,8 @@ export default function TaskDetailModal({
               ].map((tab) => (
                 <button
                   key={tab.id}
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`relative -mb-px flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium transition-colors ${activeTab === tab.id
                       ? "text-ink"

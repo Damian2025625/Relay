@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Loader2, Unlink, ChevronDown, Check, RefreshCw } from "lucide-react";
+import { CustomDropdown } from "@/components/dashboard/NewTaskModal";
 
 function LinearIcon({ size = 16, className = "" }) {
   return (
@@ -112,13 +113,15 @@ export default function LinearConnect({ workspaceId, canManage }) {
   async function disconnect() {
     setDisconnecting(true);
     try {
-      await fetch(`/api/linear/connection?workspaceId=${workspaceId}`, { method: "DELETE" });
-      setConnected(false);
-      setTeamId("");
-      setTeamName("");
-      setBoardId("");
-      setTeams([]);
-      setConfirmDisconnect(false);
+      const res = await fetch(`/api/linear/connection?workspaceId=${workspaceId}`, { method: "DELETE" });
+      if (res.ok) {
+        setConnected(false);
+        setTeamId("");
+        setTeamName("");
+        setBoardId("");
+        setTeams([]);
+        setConfirmDisconnect(false);
+      }
     } catch {}
     setDisconnecting(false);
   }
@@ -185,105 +188,34 @@ export default function LinearConnect({ workspaceId, canManage }) {
           {canManage && (
             <div className="grid gap-3 pt-2 border-t border-line sm:grid-cols-2">
               {/* Team selector */}
-              <div className="relative" ref={teamMenuRef}>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  Linear Team
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !teamDropdownOpen;
-                    setTeamDropdownOpen(next);
-                    if (next && teams.length === 0) loadTeams();
-                  }}
-                  className="flex w-full items-center justify-between rounded-lg border border-line bg-card px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface"
-                >
-                  <span className="truncate">{teamName || "Select a team..."}</span>
-                  <ChevronDown size={14} className={`shrink-0 text-muted transition-transform ${teamDropdownOpen ? "rotate-180" : ""}`} />
-                </button>
-                {teamDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line bg-card shadow-xl">
-                    <div className="flex items-center justify-between border-b border-line px-3 py-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Teams</span>
-                      <button
-                        type="button"
-                        onClick={loadTeams}
-                        title="Refresh teams"
-                        className="rounded p-1 text-muted hover:bg-surface hover:text-ink"
-                      >
-                        <RefreshCw size={12} className={teamsLoading ? "animate-spin" : ""} />
-                      </button>
-                    </div>
-                    <div className="max-h-48 overflow-y-auto">
-                      {teamsLoading ? (
-                        <div className="flex items-center gap-2 px-3 py-3 text-[12px] text-muted">
-                          <Loader2 size={12} className="animate-spin" />
-                          Loading teams...
-                        </div>
-                      ) : teams.length === 0 ? (
-                        <p className="px-3 py-3 text-[12px] text-muted">No teams found.</p>
-                      ) : (
-                        teams.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => {
-                              setTeamDropdownOpen(false);
-                              updateSettings(t.id, t.name, boardId);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface"
-                          >
-                            <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-mono text-muted">{t.key}</span>
-                            <span className="truncate">{t.name}</span>
-                            {t.id === teamId && <Check size={14} className="ml-auto shrink-0 text-brand" />}
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <CustomDropdown
+                value={teamId}
+                onChange={(id) => {
+                  setTeamId(id);
+                  const team = teams.find((t) => t.id === id);
+                  setTeamName(team ? team.name : "");
+                  if (id) {
+                    setTeamDropdownOpen(false);
+                    updateSettings(id, teamName, boardId);
+                  }
+                }}
+                placeholder="Select a team..."
+                options={teams.map((t) => ({ id: t.id, label: `${t.key} - ${t.name}` }))}
+              />
 
               {/* Target Board selector */}
-              <div className="relative" ref={boardMenuRef}>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  Target Board
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setBoardDropdownOpen(!boardDropdownOpen)}
-                  className="flex w-full items-center justify-between rounded-lg border border-line bg-card px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface"
-                >
-                  <span className="truncate">
-                    {selectedBoard ? selectedBoard.name : "No boards available"}
-                  </span>
-                  <ChevronDown size={14} className={`shrink-0 text-muted transition-transform ${boardDropdownOpen ? "rotate-180" : ""}`} />
-                </button>
-                {boardDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-48 overflow-y-auto rounded-xl border border-line bg-card py-1 shadow-xl">
-                    {boards.length === 0 ? (
-                      <p className="px-3 py-2 text-[12px] text-muted">No boards in this workspace.</p>
-                    ) : (
-                      boards.map((b) => (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => {
-                            setBoardDropdownOpen(false);
-                            updateSettings(teamId, teamName, b.id);
-                          }}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface"
-                        >
-                          <span className="truncate">{b.name}</span>
-                          {b.id === (selectedBoard?.id || "") && (
-                            <Check size={14} className="ml-auto shrink-0 text-brand" />
-                          )}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
+              <CustomDropdown
+                value={boardId}
+                onChange={(id) => {
+                  setBoardId(id);
+                  if (id) {
+                    setBoardDropdownOpen(false);
+                    updateSettings(teamId, teamName, id);
+                  }
+                }}
+                placeholder="Select a board..."
+                options={boards.map((b) => ({ id: b.id, label: b.name }))}
+              />
             </div>
           )}
 
