@@ -13,6 +13,8 @@ import { escapeHtml } from "@/lib/mail/escape";
  */
 export function emailShell({ title, inner }) {
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const useCid = (process.env.EMAIL_PROVIDER || "nodemailer") !== "resend";
+  const logoSrc = useCid ? "cid:relay-logo" : `${escapeHtml(appUrl)}/images/logo-full-white-vertical.png`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,18 +36,13 @@ export function emailShell({ title, inner }) {
 
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                       <tr>
-                        <td align="center" style="padding:180px 10px 60px;">
+                        <td align="center" style="padding:80px 10px;">
                           <img
-                            src="${escapeHtml(appUrl)}/images/logo-full-white.png"
+                            src="${logoSrc}"
                             alt="Relay"
-                            width="160"
-                            style="display:block; width:160px; max-width:none; height:auto; margin:0 auto; transform:rotate(-90deg);"
+                            height="220"
+                            style="display:block; height:220px; width:auto; margin:0 auto;"
                           />
-                        </td>
-                      </tr>
-                      <tr>
-                        <td align="center" style="padding-bottom:48px;">
-                          <div style="width:10px; height:10px; border-radius:50%; background-color:#2563EB; display:inline-block;"></div>
                         </td>
                       </tr>
                     </table>
