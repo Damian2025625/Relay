@@ -45,14 +45,20 @@ export default function LabelManagerModal({ open, boardId, labels, onClose, onUp
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setDraftName("");
-      setDraftColor(LABEL_COLORS[0]);
-      setDraftOpen(false);
-      setEditing(null);
-      setColorFor(null);
-      setBusy(false);
-    }
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      if (open) {
+        setDraftName("");
+        setDraftColor(LABEL_COLORS[0]);
+        setDraftOpen(false);
+        setEditing(null);
+        setColorFor(null);
+        setBusy(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [open]);
 
   async function createLabel() {

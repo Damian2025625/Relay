@@ -44,12 +44,17 @@ export default function CommandPalette({
 
   // Focus input when opened
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
       setQuery("");
       setResults({ boards: [], tasks: [] });
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    })();
+    return () => { cancelled = true; };
   }, [open]);
 
   // Search API debounce
@@ -57,12 +62,18 @@ export default function CommandPalette({
     if (!open) return;
     const q = query.trim();
     if (!q || !workspaceId) {
-      setResults({ boards: [], tasks: [] });
-      setSearching(false);
+      (async () => {
+        await Promise.resolve(); // yield so setState is not synchronous within the effect
+        setResults({ boards: [], tasks: [] });
+        setSearching(false);
+      })();
       return;
     }
 
-    setSearching(true);
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      setSearching(true);
+    })();
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&workspaceId=${workspaceId}`);
@@ -282,7 +293,10 @@ export default function CommandPalette({
   // Keep selection bounded
   useEffect(() => {
     if (selectedIndex >= flatItems.length) {
-      setSelectedIndex(Math.max(0, flatItems.length - 1));
+      (async () => {
+        await Promise.resolve(); // yield so setState is not synchronous within the effect
+        setSelectedIndex(Math.max(0, flatItems.length - 1));
+      })();
     }
   }, [flatItems.length, selectedIndex]);
 

@@ -179,7 +179,7 @@ export default function InboxPage() {
                     </span>
                     {n.data?.excerpt && (
                       <span className="mt-0.5 block truncate text-[12px] italic text-muted">
-                        "{n.data.excerpt}"
+                        &quot;{n.data.excerpt}&quot;
                       </span>
                     )}
                     <span className="mt-0.5 block text-[11px] text-muted">{timeAgo(n.createdAt)}</span>

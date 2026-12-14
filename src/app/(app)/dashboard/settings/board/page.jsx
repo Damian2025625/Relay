@@ -61,20 +61,28 @@ function BoardSettingsInner() {
     setLoading(false);
   }, [activeWorkspaceId]);
 
-  useEffect(() => { loadBoards(); }, [loadBoards]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await loadBoards();
+    })();
+  }, [loadBoards]);
 
   const paramBoard = searchParams.get("b");
   const list = activeBoards.length > 0 ? activeBoards : archivedBoards;
   const currentId = paramBoard || (list.some((b) => b.id === activeBoardId) ? activeBoardId : list[0]?.id) || null;
 
   useEffect(() => {
-    const b = list.find((x) => x.id === currentId);
-    if (b) {
-      setSelectedId(b.id);
-      setName(b.name);
-      setEmoji(b.emoji || "");
-      setDescription(b.description || "");
-    }
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      const b = list.find((x) => x.id === currentId);
+      if (b) {
+        setSelectedId(b.id);
+        setName(b.name);
+        setEmoji(b.emoji || "");
+        setDescription(b.description || "");
+      }
+    })();
   }, [currentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {

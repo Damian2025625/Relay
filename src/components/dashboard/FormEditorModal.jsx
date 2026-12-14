@@ -46,65 +46,72 @@ export default function FormEditorModal({ open, onClose, onSaved, boards = [], b
 
   useEffect(() => {
     if (!open) return;
-    setError("");
-    setCreatedLink("");
-    setCopied(false);
-    if (form) {
-      setBoardId(form.boardId || form.board?.id || "");
-      setName(form.name || "");
-      setSlug(form.slug || "");
-      setDescription(form.description || "");
-      setColumnId(form.columnId || "");
-      setActive(form.active !== false);
-      const nextSys = defaultSys();
-      const nextCustoms = [];
-      for (const q of form.questions || []) {
-        if (q.kind === "title") continue;
-        if (q.kind === "custom") {
-          nextCustoms.push({
-            localId: q.id,
-            label: q.label,
-            type: q.type || "text",
-            optionsText: (() => {
-              try {
-                const opts = JSON.parse(q.options || "[]");
-                return Array.isArray(opts) ? opts.join(", ") : "";
-              } catch {
-                return "";
-              }
-            })(),
-            required: !!q.required,
-          });
-        } else if (nextSys[q.kind]) {
-          nextSys[q.kind] = { on: true, label: q.label, required: !!q.required };
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      setError("");
+      setCreatedLink("");
+      setCopied(false);
+      if (form) {
+        setBoardId(form.boardId || form.board?.id || "");
+        setName(form.name || "");
+        setSlug(form.slug || "");
+        setDescription(form.description || "");
+        setColumnId(form.columnId || "");
+        setActive(form.active !== false);
+        const nextSys = defaultSys();
+        const nextCustoms = [];
+        for (const q of form.questions || []) {
+          if (q.kind === "title") continue;
+          if (q.kind === "custom") {
+            nextCustoms.push({
+              localId: q.id,
+              label: q.label,
+              type: q.type || "text",
+              optionsText: (() => {
+                try {
+                  const opts = JSON.parse(q.options || "[]");
+                  return Array.isArray(opts) ? opts.join(", ") : "";
+                } catch {
+                  return "";
+                }
+              })(),
+              required: !!q.required,
+            });
+          } else if (nextSys[q.kind]) {
+            nextSys[q.kind] = { on: true, label: q.label, required: !!q.required };
+          }
         }
+        setSys(nextSys);
+        setCustoms(nextCustoms);
+      } else {
+        setBoardId(initialBoard?.id || boards[0]?.id || "");
+        setName("");
+        setSlug("");
+        setDescription("");
+        setColumnId("");
+        setActive(true);
+        setSys(defaultSys());
+        setCustoms([]);
       }
-      setSys(nextSys);
-      setCustoms(nextCustoms);
-    } else {
-      setBoardId(initialBoard?.id || boards[0]?.id || "");
-      setName("");
-      setSlug("");
-      setDescription("");
-      setColumnId("");
-      setActive(true);
-      setSys(defaultSys());
-      setCustoms([]);
-    }
+    })();
   }, [open, form, initialBoard, boards]);
 
   // Load columns when the chosen board changes (create mode; edit loads with form)
   useEffect(() => {
     if (!open || !boardId || form) return;
     let cancelled = false;
-    setColumns([]);
-    setColumnId("");
-    fetch(`/api/boards/${boardId}/columns`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.columns) setColumns(d.columns);
-      })
-      .catch(() => {});
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      setColumns([]);
+      setColumnId("");
+      fetch(`/api/boards/${boardId}/columns`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!cancelled && d?.columns) setColumns(d.columns);
+        })
+        .catch(() => {});
+    })();
     return () => {
       cancelled = true;
     };

@@ -92,9 +92,9 @@ export async function GET(request) {
                   name: "Main Project",
                   columns: {
                     create: [
-                      { name: "To Do", order: 0 },
-                      { name: "In Progress", order: 1 },
-                      { name: "Done", order: 2 },
+                      { name: "To Do", color: "#64748b", type: "todo", position: 0 },
+                      { name: "In Progress", color: "#2563EB", type: "in_progress", position: 1 },
+                      { name: "Done", color: "#16a34a", type: "done", position: 2 },
                     ],
                   },
                 },

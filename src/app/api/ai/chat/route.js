@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getAccess } from "@/lib/permissions";
 import { completeAI } from "@/lib/ai";
+import { RELAY_KNOWLEDGE } from "@/lib/relay-knowledge";
 
 export async function POST(request) {
   const session = await getSession(request);
@@ -190,9 +191,13 @@ Today's date is ${todayLabel}. That date is known and certain.
 Here is the live real-time context of the workspace and board:
 ${contextSummary}
 
+Product knowledge — how Relay itself works, where every feature lives, and its limits:
+${RELAY_KNOWLEDGE}
+
 Guidelines:
 - Be concise, helpful, and direct.
 - Format responses in clean Markdown (bullet points, bold highlights, code blocks when relevant).
+- Questions about how to use Relay, where a feature is, or whether Relay has a feature are answered from the product knowledge section above. Follow its rules exactly: give the real click path, and if the feature is not described there, say Relay does not have that feature yet instead of inventing UI.
 - When asked about tasks or projects, use the live context provided above to give exact, accurate answers.
 - Every due date already carries a resolved status such as OVERDUE by N days, DUE TODAY, DUE TOMORROW, due in N days, or NO DUE DATE. That status is authoritative: report it as a plain fact.
 - The task context lists every column on the board from left to right, including completed work, each with its own task count. Answer questions about any column from that list, and only say a column is empty if its count is 0.

@@ -51,4 +51,6 @@ export async function send({ to, subject, html }) {
   });
 }
 
-export default { send };
+const nodemailerClient = { send };
+
+export default nodemailerClient;

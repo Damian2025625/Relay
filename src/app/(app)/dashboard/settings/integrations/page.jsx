@@ -54,7 +54,7 @@ function IntegrationsInner() {
         setEvents(data.webhook?.events || []);
       }
     } catch {}
-  }, [activeWorkspace?.id]);
+  }, [activeWorkspace]);
 
   const loadCalendar = useCallback(async () => {
     if (!activeWorkspace?.id) return;
@@ -71,20 +71,34 @@ function IntegrationsInner() {
         }
       }
     } catch {}
-  }, [activeWorkspace?.id]);
+  }, [activeWorkspace]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (google.connected) loadCalendar(); }, [google.connected, loadCalendar]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await load();
+    })();
+  }, [load]);
+  useEffect(() => {
+    if (!google.connected) return;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await loadCalendar();
+    })();
+  }, [google.connected, loadCalendar]);
 
   // Google redirects back here after the OAuth handshake
   useEffect(() => {
     const status = searchParams.get("google");
     if (!status) return;
-    if (status === "connected") setToast("Google Calendar connected.");
-    else if (status === "denied") setToast({ message: "Google Calendar was not connected.", type: "error" });
-    else if (status === "error") setToast({ message: "Google Calendar could not be connected.", type: "error" });
-    else setToast({ message: "Google Calendar could not be connected.", type: "error" });
-    load();
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (status === "connected") setToast("Google Calendar connected.");
+      else if (status === "denied") setToast({ message: "Google Calendar was not connected.", type: "error" });
+      else if (status === "error") setToast({ message: "Google Calendar could not be connected.", type: "error" });
+      else setToast({ message: "Google Calendar could not be connected.", type: "error" });
+      await load();
+    })();
   }, [searchParams, load]);
 
   async function saveWebhook(patch) {

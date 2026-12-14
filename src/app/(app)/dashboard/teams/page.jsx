@@ -37,6 +37,7 @@ function RolePill({ role }) {
 
 function RoleDropdown({ value, onChange, disabled }) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState({});
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -86,7 +87,11 @@ function RoleDropdown({ value, onChange, disabled }) {
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => !disabled && setOpen(!open)}
+        onClick={() => {
+          if (disabled) return;
+          if (!open) setMenuStyle(getMenuStyle());
+          setOpen(!open);
+        }}
         disabled={disabled}
         className={`flex h-8 items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 text-[12px] font-medium text-ink transition-colors ${
           disabled ? "cursor-default opacity-60" : "hover:bg-surface"
@@ -99,7 +104,7 @@ function RoleDropdown({ value, onChange, disabled }) {
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={menuRef}
-          style={getMenuStyle()}
+          style={menuStyle}
           className="overflow-hidden rounded-xl border border-line bg-card py-1.5 shadow-xl"
         >
           {ROLE_OPTIONS.map((opt) => (
@@ -180,7 +185,12 @@ export default function TeamsPage() {
     if (!silent) setLoading(false);
   }, [activeWorkspaceId]);
 
-  useEffect(() => { loadMembers(); }, [loadMembers]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await loadMembers();
+    })();
+  }, [loadMembers]);
 
   useEffect(() => {
     if (!activeWorkspaceId) return;

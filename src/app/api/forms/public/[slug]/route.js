@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
-import crypto from "crypto";
 import prisma from "@/lib/prisma";
 import { notifyBoard } from "@/lib/pusher";
 import { notifyMany, NOTIFICATION_TYPES } from "@/lib/notify";
+import { putStoredFile } from "@/lib/storage";
 
 const PRIORITIES = new Set(["urgent", "high", "medium", "low", "none"]);
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_FILES = 5;
-const UPLOAD_DIR = path.join(process.cwd(), "uploads");
 
 function parseOptions(raw) {
   if (!raw) return [];
@@ -302,24 +299,21 @@ export async function POST(request, { params }) {
   // Save uploaded files as task attachments (anonymous public upload)
   if (incomingFiles.length > 0) {
     try {
-      await mkdir(UPLOAD_DIR, { recursive: true });
       for (const file of incomingFiles) {
         try {
           const safeName = (file.name || "file").replace(/[^\w.\- ()\[\]]+/g, "_").slice(0, 120);
-          const ext = path.extname(safeName).toLowerCase();
-          const storedName = `${crypto.randomBytes(16).toString("hex")}${ext}`;
+          const mimeType = file.type || "application/octet-stream";
           const buffer = Buffer.from(await file.arrayBuffer());
-          await writeFile(path.join(UPLOAD_DIR, storedName), buffer);
           const attachment = await prisma.attachment.create({
             data: {
               name: safeName,
               size: file.size,
-              mimeType: file.type || "application/octet-stream",
+              mimeType,
               taskId: task.id,
               uploaderId: null,
             },
           });
-          await writeFile(path.join(UPLOAD_DIR, `${attachment.id}.path`), storedName, "utf8");
+          await putStoredFile(`attachments/${attachment.id}`, buffer, mimeType);
         } catch {}
       }
     } catch {}

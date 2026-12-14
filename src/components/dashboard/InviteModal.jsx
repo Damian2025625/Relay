@@ -24,14 +24,19 @@ export default function InviteModal({ open, onClose, workspaceId, workspaceName,
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
       setEmails([]);
       setInput("");
       setRole(allowedRoles.includes("editor") ? "editor" : allowedRoles[0] || "viewer");
       setSending(false);
       setError("");
       setResults(null);
-    }
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 

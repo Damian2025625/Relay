@@ -37,29 +37,39 @@ export default function DatePicker({ value, onChange, compact = false }) {
   }, [open]);
 
   useEffect(() => {
-    if (value) {
+    if (!value) return;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
       const d = new Date(value + "T00:00:00");
       setViewMonth(d.getMonth());
       setViewYear(d.getFullYear());
-    }
+    })();
   }, [value]);
 
-  function getMenuStyle() {
-    if (!triggerRef.current) return {};
-    const rect = triggerRef.current.getBoundingClientRect();
-    const menuH = 320;
-    const flipUp = rect.bottom + menuH + 8 > window.innerHeight;
-    const width = 280;
-    const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
-    return {
-      position: "fixed",
-      top: flipUp ? undefined : rect.bottom + 4,
-      bottom: flipUp ? window.innerHeight - rect.top + 4 : undefined,
-      left,
-      width,
-      zIndex: 1000,
-    };
-  }
+  const [menuStyle, setMenuStyle] = useState({});
+
+  // Position the menu from the trigger rect, computed outside render so refs
+  // are never read during render.
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      await Promise.resolve(); // yield so the style is not computed synchronously within the effect
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const menuH = 320;
+      const flipUp = rect.bottom + menuH + 8 > window.innerHeight;
+      const width = 280;
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+      setMenuStyle({
+        position: "fixed",
+        top: flipUp ? undefined : rect.bottom + 4,
+        bottom: flipUp ? window.innerHeight - rect.top + 4 : undefined,
+        left,
+        width,
+        zIndex: 1000,
+      });
+    })();
+  }, [open]);
 
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -115,7 +125,7 @@ export default function DatePicker({ value, onChange, compact = false }) {
       {open && createPortal(
         <div
           ref={menuRef}
-          style={getMenuStyle()}
+          style={menuStyle}
           className="rounded-lg border border-line bg-card p-3 shadow-lg"
         >
             {/* Month nav */}

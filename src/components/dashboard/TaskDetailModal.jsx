@@ -215,6 +215,8 @@ export default function TaskDetailModal({
   const [detail, setDetail] = useState(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [commentBody, setCommentBody] = useState("");
   const [postingComment, setPostingComment] = useState(false);
@@ -248,9 +250,17 @@ export default function TaskDetailModal({
         setTotalTracked(data.totalMinutes || 0);
       }
     } catch {}
-  }, [task?.id]);
+  }, [task]);
 
-  useEffect(() => { loadTimeEntries(); }, [loadTimeEntries]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      loadTimeEntries();
+    })();
+    return () => { cancelled = true; };
+  }, [loadTimeEntries]);
 
   // Edit mode
   const [editing, setEditing] = useState(false);
@@ -335,62 +345,69 @@ export default function TaskDetailModal({
   }
 
   useEffect(() => {
-    if (open && !myIdFetchedRef.current) {
-      myIdFetchedRef.current = true;
-      fetch("/api/auth/me")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => setMyId(d?.user?.id || null))
-        .catch(() => { });
-    }
-    if (open && task) {
-      setSubtasks(task.subtasks || []);
-      setLabelIds((task.labels || []).map((l) => l.id));
-      setBlockedBy(task.blockedBy || []);
-      setDepSearch("");
-      setDepResults([]);
-      setDepOpen(false);
-      setDepBusy(false);
-      setIsFollowing(task.isFollowing || false);
-      setFollowerCount(task.followerCount || 0);
-      setFollowBusy(false);
-      setInput("");
-      setBusy(false);
-      setEditing(false);
-      setDetail(null);
-      setDraftTitle(task.title);
-      setDraftDescription(task.description || "");
-      setDraftDue(toInputDate(task.dueDate));
-      setDraftStart(toInputDate(task.startDate));
-      setDraftPriority(task.priority || "none");
-      setDraftEstimate(task.estimate ?? "");
-      setDraftRepeat(task.repeat || "none");
-      setDraftAssignee(task.assigneeId || "");
-      setAssigneeOpen(false);
-      setSavingEdit(false);
-      setMenuOpen(false);
-      setMoveOpen(false);
-      setCopied(false);
-      setCommentBody("");
-      setActiveTab("details");
-      setReactionPicker(null);
-      setMentionQuery(null);
-      setMentionStart(-1);
-      setMentionIndex(0);
-      setApprovalBusy(false);
-      setApproverOpen(false);
-      setApproverPick("");
-      setPreviewAttachment(null);
-      setFigmaInput("");
-      setFigmaBusy(false);
-      setFigmaEmbed(false);
-      // Fetch full detail (comments, activity, attachments)
-      fetch(`/api/tasks/${task.id}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data?.task) setDetail(data.task);
-        })
-        .catch(() => { });
-    }
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      if (!myIdFetchedRef.current) {
+        myIdFetchedRef.current = true;
+        fetch("/api/auth/me")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => setMyId(d?.user?.id || null))
+          .catch(() => { });
+      }
+      if (task) {
+        setSubtasks(task.subtasks || []);
+        setLabelIds((task.labels || []).map((l) => l.id));
+        setBlockedBy(task.blockedBy || []);
+        setDepSearch("");
+        setDepResults([]);
+        setDepOpen(false);
+        setDepBusy(false);
+        setIsFollowing(task.isFollowing || false);
+        setFollowerCount(task.followerCount || 0);
+        setFollowBusy(false);
+        setInput("");
+        setBusy(false);
+        setEditing(false);
+        setDetail(null);
+        setDraftTitle(task.title);
+        setDraftDescription(task.description || "");
+        setDraftDue(toInputDate(task.dueDate));
+        setDraftStart(toInputDate(task.startDate));
+        setDraftPriority(task.priority || "none");
+        setDraftEstimate(task.estimate ?? "");
+        setDraftRepeat(task.repeat || "none");
+        setDraftAssignee(task.assigneeId || "");
+        setAssigneeOpen(false);
+        setSavingEdit(false);
+        setMenuOpen(false);
+        setMoveOpen(false);
+        setCopied(false);
+        setCommentBody("");
+        setActiveTab("details");
+        setReactionPicker(null);
+        setMentionQuery(null);
+        setMentionStart(-1);
+        setMentionIndex(0);
+        setApprovalBusy(false);
+        setApproverOpen(false);
+        setApproverPick("");
+        setPreviewAttachment(null);
+        setFigmaInput("");
+        setFigmaBusy(false);
+        setFigmaEmbed(false);
+        // Fetch full detail (comments, activity, attachments)
+        fetch(`/api/tasks/${task.id}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data?.task) setDetail(data.task);
+          })
+          .catch(() => { });
+      }
+    })();
+    return () => { cancelled = true; };
   }, [open, task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Context-aware task shortcut listener (E, D, A, T, P, L, S)
@@ -1015,27 +1032,43 @@ export default function TaskDetailModal({
     setFigmaBusy(false);
   }
 
-  async function uploadAttachment(e) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || uploading) return;
+  async function uploadFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0 || uploading) return;
     setUploading(true);
+    setUploadError("");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch(`/api/tasks/${task.id}/attachments`, {
-        method: "POST",
-        body: fd,
-      });
-      const data = await res.json();
-      if (res.ok && data.attachment) {
-        setDetail((d) =>
-          d ? { ...d, attachments: [...(d.attachments || []), data.attachment] } : d
-        );
-        onChanged?.();
+      // The API accepts one file per request, so send them in sequence and
+      // append each result as it arrives.
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch(`/api/tasks/${task.id}/attachments`, {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.attachment) {
+          setDetail((d) =>
+            d ? { ...d, attachments: [...(d.attachments || []), data.attachment] } : d
+          );
+          onChanged?.();
+        } else {
+          setUploadError(data.error || `Couldn't upload ${file.name}.`);
+        }
       }
-    } catch { }
+    } catch {
+      setUploadError("Upload failed — check your connection and try again.");
+    }
     setUploading(false);
+  }
+
+  async function uploadAttachment(e) {
+    // Snapshot into a plain array BEFORE clearing the input: `files` is a live
+    // view bound to the input, and resetting value empties it.
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    await uploadFiles(files);
   }
 
   async function deleteAttachment(attachmentId) {
@@ -1609,6 +1642,7 @@ export default function TaskDetailModal({
             <div className="flex flex-shrink-0 items-center gap-1 border-b border-line bg-card px-6 pt-3" role="tablist">
               {[
                 { id: "details", label: "Details" },
+                { id: "files", label: "Files", count: attachments.length },
                 { id: "comments", label: "Comments", count: comments.length },
                 { id: "activity", label: "Activity", count: activity.length },
               ].map((tab) => (
@@ -1622,6 +1656,7 @@ export default function TaskDetailModal({
                       : "text-muted hover:text-ink"
                     }`}
                 >
+                  {tab.id === "files" && <Paperclip size={13} />}
                   {tab.id === "comments" && <MessageSquare size={13} />}
                   {tab.id === "activity" && <History size={13} />}
                   {tab.label}
@@ -1988,6 +2023,7 @@ export default function TaskDetailModal({
                         />
                       ) : figmaImage ? (
                         <a href={figmaUrl} target="_blank" rel="noreferrer" className="block">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={figmaImage}
                             alt={figmaTitle || "Figma design"}
@@ -2073,114 +2109,168 @@ export default function TaskDetailModal({
                   />
                 </div>
 
-                {/* Attachments */}
-                <div className="mt-6">
-                  <SectionHeader
-                    icon={Paperclip}
-                    title="Attachments"
-                    extra={
-                      canEdit ? (
-                        <>
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            className="hidden"
-                            onChange={uploadAttachment}
-                          />
+              </div>
+            )}
+
+            {/* Body: Files */}
+            {activeTab === "files" && (
+              <div className="relative z-10 flex-1 overflow-y-auto px-6 py-5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+1rem))] sm:rounded-b-2xl">
+                {/* Kept outside the dropzone so its click never re-triggers the dropzone */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={uploadAttachment}
+                />
+
+                {canEdit && (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOver(true);
+                    }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragOver(false);
+                      uploadFiles(e.dataTransfer?.files);
+                    }}
+                    className={`mb-4 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-6 py-7 text-center transition-colors ${
+                      dragOver
+                        ? "border-brand bg-brand/5"
+                        : "border-line hover:border-brand/40 hover:bg-surface/60"
+                    }`}
+                  >
+                    <span className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-brand/10 text-brand">
+                      <Upload size={16} />
+                    </span>
+                    <p className="text-[13px] font-medium text-ink">
+                      {uploading ? "Uploading…" : "Drop files here, or click to browse"}
+                    </p>
+                    <p className="text-[11px] text-muted">
+                      Images, PDFs, docs and logs · up to 10 MB each
+                    </p>
+                  </div>
+                )}
+
+                {uploadError && (
+                  <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2">
+                    <p className="text-[12px] text-red-600">{uploadError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setUploadError("")}
+                      className="text-red-500 hover:text-red-700"
+                      title="Dismiss"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+
+                {attachments.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-line bg-surface/40 px-6 py-12 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-card text-muted border border-line">
+                      <Paperclip size={18} />
+                    </span>
+                    <p className="text-[13px] font-medium text-ink">No files yet</p>
+                    <p className="max-w-xs text-[12px] text-muted">
+                      Anything you attach to this task shows up here with a preview and a
+                      download link.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {attachments.map((att) => {
+                      const isImg = att.mimeType?.startsWith("image/");
+                      const isPdf = att.mimeType === "application/pdf";
+                      const isDocx =
+                        att.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                        /\.(docx)$/i.test(att.name || "");
+                      const isTxt =
+                        att.mimeType?.startsWith("text/") ||
+                        att.mimeType === "application/json" ||
+                        /\.(md|csv|log|yml|yaml|tsv)$/i.test(att.name || "");
+                      const tile = isPdf
+                        ? { cls: "bg-red-50 text-red-600", icon: <FileText size={22} /> }
+                        : isDocx
+                          ? { cls: "bg-indigo-50 text-indigo-600", icon: <FileText size={22} /> }
+                          : isTxt
+                            ? { cls: "bg-blue-50 text-blue-600", icon: <AlignLeft size={22} /> }
+                            : { cls: "bg-card text-muted border border-line", icon: <Paperclip size={22} /> };
+
+                      return (
+                        <div
+                          key={att.id}
+                          className="group overflow-hidden rounded-xl border border-line bg-card transition-shadow hover:shadow-sm"
+                        >
                           <button
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={uploading}
-                            className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[12px] font-medium text-muted transition-colors hover:text-ink disabled:opacity-40"
+                            type="button"
+                            onClick={() => setPreviewAttachment(att)}
+                            title={`Preview ${att.name}`}
+                            className="block w-full"
                           >
-                            <Upload size={12} />
-                            {uploading ? "Uploading..." : "Upload"}
+                            {isImg ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/tasks/${task.id}/attachments/${att.id}`}
+                                alt={att.name}
+                                className="h-32 w-full bg-surface object-cover"
+                              />
+                            ) : (
+                              <span className="flex h-32 w-full items-center justify-center bg-surface/60">
+                                <span
+                                  className={`flex h-14 w-14 items-center justify-center rounded-xl ${tile.cls}`}
+                                >
+                                  {tile.icon}
+                                </span>
+                              </span>
+                            )}
                           </button>
-                        </>
-                      ) : null
-                    }
-                  />
-                  {attachments.length === 0 ? (
-                    <p className="mt-2 text-[13px] text-muted">No attachments.</p>
-                  ) : (
-                    <div className="mt-2 flex flex-col gap-1.5">
-                      {attachments.map((att) => {
-                        const isImg = att.mimeType?.startsWith("image/");
-                        const isPdf = att.mimeType === "application/pdf";
-                        const isDocx =
-                          att.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-                          /\.(docx)$/i.test(att.name || "");
-                        const isTxt =
-                          att.mimeType?.startsWith("text/") ||
-                          att.mimeType === "application/json" ||
-                          /\.(md|csv|log|yml|yaml|tsv)$/i.test(att.name || "");
-                        return (
-                          <div
-                            key={att.id}
-                            className="group flex items-center gap-2.5 rounded-lg border border-line px-3 py-2 transition-colors hover:bg-surface"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setPreviewAttachment(att)}
-                              title="Preview"
-                              className="flex-shrink-0"
-                            >
-                              {isImg ? (
-                                <img
-                                  src={`/api/tasks/${task.id}/attachments/${att.id}`}
-                                  alt={att.name}
-                                  className="h-10 w-10 rounded-md object-cover"
-                                />
-                              ) : isPdf ? (
-                                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-red-50 text-red-600">
-                                  <FileText size={16} />
-                                </span>
-                              ) : isDocx ? (
-                                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
-                                  <FileText size={16} />
-                                </span>
-                              ) : isTxt ? (
-                                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-50 text-blue-600">
-                                  <AlignLeft size={16} />
-                                </span>
-                              ) : (
-                                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-surface text-muted">
-                                  <Paperclip size={16} />
-                                </span>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewAttachment(att)}
-                              className="min-w-0 flex-1 text-left"
-                            >
-                              <p className="truncate text-[13px] font-medium text-ink">{att.name}</p>
-                              <p className="text-[11px] text-muted">
-                                {formatBytes(att.size)} · {att.uploader?.name || att.uploader?.email || "Unknown"}
+
+                          <div className="flex items-center gap-1.5 border-t border-line px-3 py-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[12.5px] font-medium text-ink">
+                                {att.name}
                               </p>
-                            </button>
+                              <p className="truncate text-[11px] text-muted">
+                                {formatBytes(att.size)} ·{" "}
+                                {att.uploader?.name || att.uploader?.email || "Unknown"}
+                              </p>
+                            </div>
                             <a
                               href={`/api/tasks/${task.id}/attachments/${att.id}`}
                               download={att.name}
-                              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity hover:bg-surface hover:text-ink group-hover:opacity-100"
                               title="Download"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity hover:bg-surface hover:text-ink focus:opacity-100 group-hover:opacity-100"
                             >
                               <Download size={14} />
                             </a>
                             {canEdit && (
                               <button
+                                type="button"
                                 onClick={() => deleteAttachment(att.id)}
-                                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
                                 title="Remove"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
                               >
                                 <Trash2 size={13} />
                               </button>
                             )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

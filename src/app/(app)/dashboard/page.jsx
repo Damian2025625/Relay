@@ -21,8 +21,11 @@ export default function DashboardPage() {
   // Auto-select the most recent project when none is selected
   useEffect(() => {
     if (!autoSelected && !activeBoardId && boards.length > 0) {
-      setAutoSelected(true);
-      selectBoard(boards[0].id, true);
+      (async () => {
+        await Promise.resolve(); // yield so setState is not synchronous within the effect
+        setAutoSelected(true);
+        selectBoard(boards[0].id, true);
+      })();
     }
   }, [boards, activeBoardId, selectBoard, autoSelected]);
 

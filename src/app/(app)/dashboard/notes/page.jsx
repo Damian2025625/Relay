@@ -30,6 +30,7 @@ export default function NotesPage() {
 
   // drag state
   const dragIdRef = useRef(null);
+  const [dragId, setDragId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
 
   const board = boards.find((b) => b.id === activeBoardId) || null;
@@ -142,6 +143,7 @@ export default function NotesPage() {
   // ---- Drag to reorder ----
   function onDragStart(e, id) {
     dragIdRef.current = id;
+    setDragId(id);
     try { e.dataTransfer.effectAllowed = "move"; } catch {}
   }
   function onDragOver(e, id) {
@@ -153,6 +155,7 @@ export default function NotesPage() {
     e.preventDefault();
     const dragged = dragIdRef.current;
     dragIdRef.current = null;
+    setDragId(null);
     setDragOverId(null);
     if (!dragged || dragged === targetId || !canEdit) return;
     const ids = notes.map((n) => n.id);
@@ -170,6 +173,7 @@ export default function NotesPage() {
   }
   function onDragEnd() {
     dragIdRef.current = null;
+    setDragId(null);
     setDragOverId(null);
   }
 
@@ -280,7 +284,7 @@ export default function NotesPage() {
                   onDrop={(e) => onDrop(e, n.id)}
                   className={`cursor-pointer flex items-center justify-between gap-3 rounded-xl border bg-card p-3 transition-colors ${
                     tab === "all" && canEdit ? "border-line hover:bg-surface" : "border-line hover:bg-surface"
-                  } ${dragOverId === n.id && dragIdRef.current && dragIdRef.current !== n.id ? "border-brand bg-brand/5" : ""}`}
+                  } ${dragOverId === n.id && dragId && dragId !== n.id ? "border-brand bg-brand/5" : ""}`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {canEdit && (

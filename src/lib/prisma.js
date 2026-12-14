@@ -58,9 +58,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
    (and its slot in the server) for minutes, which then starves every other request.
    A Neon wake-up only ever takes a few seconds, so anything past this is a real outage
    and the request should fail fast. */
-const RETRY_BUDGET_MS = 12_000;
-const MAX_ATTEMPTS = 5;
-const BACKOFF_MS = [500, 1000, 2000, 4000];
+const RETRY_BUDGET_MS = 25_000;
+const MAX_ATTEMPTS = 6;
+const BACKOFF_MS = [500, 1000, 2000, 4000, 5000];
 
 /* Shared cold-start gate: when the database is unreachable every in-flight query fails
    the same way. Let one of them probe for recovery instead of opening five connections
@@ -80,7 +80,6 @@ function createClient() {
       await sleep(Math.min(coldUntil - Date.now(), 500));
     }
 
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       try {
         return await run();

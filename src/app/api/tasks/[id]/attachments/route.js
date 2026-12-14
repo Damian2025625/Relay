@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
-import crypto from "crypto";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { authorizeTask } from "@/lib/task-auth";
 import { notifyBoard } from "@/lib/pusher";
 import { logActivity, ACTIVITY_TYPES } from "@/lib/activity";
+import { putStoredFile, StorageUnavailableError } from "@/lib/storage";
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
-const UPLOAD_DIR = path.join(process.cwd(), "uploads");
 
 export async function GET(request, { params }) {
   const session = await getSession(request);
@@ -61,31 +58,33 @@ export async function POST(request, { params }) {
   }
 
   const safeName = (file.name || "file").replace(/[^\w.\- ()\[\]]+/g, "_").slice(0, 120);
-  const ext = path.extname(safeName).toLowerCase();
-  const storedName = `${crypto.randomBytes(16).toString("hex")}${ext}`;
-  const filePath = path.join(UPLOAD_DIR, storedName);
-
-  await mkdir(UPLOAD_DIR, { recursive: true });
+  const mimeType = file.type || "application/octet-stream";
   const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(filePath, buffer);
 
   const attachment = await prisma.attachment.create({
     data: {
       name: safeName,
       size: file.size,
-      mimeType: file.type || "application/octet-stream",
+      mimeType,
       taskId: id,
       uploaderId: session.userId,
     },
     include: { uploader: { select: { id: true, name: true, email: true, avatar: true } } },
   });
 
-  // Pointer file maps the attachment row to its random on-disk name
-  await writeFile(
-    path.join(UPLOAD_DIR, `${attachment.id}.path`),
-    storedName,
-    "utf8"
-  );
+  try {
+    await putStoredFile(`attachments/${attachment.id}`, buffer, mimeType);
+  } catch (err) {
+    await prisma.attachment.delete({ where: { id: attachment.id } }).catch(() => {});
+    console.error("Attachment upload failed:", err);
+    if (err instanceof StorageUnavailableError) {
+      return NextResponse.json(
+        { error: "Couldn't reach storage — check your connection and try again." },
+        { status: 502 }
+      );
+    }
+    return NextResponse.json({ error: "Failed to upload file." }, { status: 500 });
+  }
 
   await logActivity({
     taskId: id,

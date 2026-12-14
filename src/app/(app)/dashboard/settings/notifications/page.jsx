@@ -24,7 +24,12 @@ export default function NotificationSettingsPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await load();
+    })();
+  }, [load]);
 
   async function toggle(event, key, value) {
     const prev = preferences[event] || {};

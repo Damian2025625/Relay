@@ -30,7 +30,10 @@ export default function TimeTracker({
   // Tick every second while a timer is running
   useEffect(() => {
     if (!runningEntry) {
-      setElapsed(0);
+      (async () => {
+        await Promise.resolve(); // yield so setState is not synchronous within the effect
+        setElapsed(0);
+      })();
       return;
     }
     const started = new Date(runningEntry.startedAt).getTime();

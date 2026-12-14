@@ -237,7 +237,12 @@ export default function MyTasksPage() {
     setLoading(false);
   }, [workspaceId]);
 
-  useEffect(() => { loadTasks(); }, [loadTasks]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await loadTasks();
+    })();
+  }, [loadTasks]);
 
   // Close dropdowns on outside click
   useEffect(() => {

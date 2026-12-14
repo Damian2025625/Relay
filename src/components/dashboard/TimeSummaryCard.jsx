@@ -21,7 +21,15 @@ export default function TimeSummaryCard({ scope = "mine", workspaceId, boardId }
     setLoading(false);
   }, [workspaceId, boardId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      load();
+    })();
+    return () => { cancelled = true; };
+  }, [load]);
 
   if (loading) {
     return (

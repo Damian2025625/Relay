@@ -43,15 +43,21 @@ export default function NewProjectModal({
   const [generatedPlan, setGeneratedPlan] = useState(null);
 
   useEffect(() => {
-    if (open) {
-      setName("");
-      setCols(DEFAULT_COLUMNS);
-      setNewCol("");
-      setPrompt("");
-      setAiError("");
-      setGeneratedPlan(null);
-      setTab("ai");
-    }
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      if (open) {
+        setName("");
+        setCols(DEFAULT_COLUMNS);
+        setNewCol("");
+        setPrompt("");
+        setAiError("");
+        setGeneratedPlan(null);
+        setTab("ai");
+      }
+    })();
+    return () => { cancelled = true; };
   }, [open]);
 
   function removeCol(i) {

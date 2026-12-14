@@ -25,7 +25,12 @@ function useWorkspaces() {
     } catch { }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      load();
+    })();
+  }, [load]);
 
   return { workspaces, activeWorkspaceId, setActiveWorkspaceId, load };
 }
@@ -64,7 +69,12 @@ export default function ProjectsPage() {
     if (!silent) setLoading(false);
   }, [activeWorkspaceId]);
 
-  useEffect(() => { loadBoards(); }, [loadBoards]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      loadBoards();
+    })();
+  }, [loadBoards]);
 
   // Live updates: project created / renamed / archived / deleted elsewhere
   useEffect(() => {

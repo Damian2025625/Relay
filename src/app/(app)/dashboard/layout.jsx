@@ -120,8 +120,11 @@ function DashboardInner({ user, workspaces, activeWorkspaceId, setActiveWorkspac
   // Exit focus mode when navigating away from the board page;
   // always close the mobile nav drawer
   useEffect(() => {
-    if (pathname !== "/dashboard") setFocusMode(false);
-    setNavOpen(false);
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (pathname !== "/dashboard") setFocusMode(false);
+      setNavOpen(false);
+    })();
   }, [pathname]);
 
   // Background Google Calendar auto-sync

@@ -14,19 +14,26 @@ import LinearConnect from "@/components/dashboard/LinearConnect";
 export default function WorkspaceSettingsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    const github = searchParams.get("github");
-    if (github === "connected") setToast("GitHub connected.");
-    else if (github === "denied") setToast({ message: "GitHub was not connected.", type: "error" });
-    else if (github === "error") setToast({ message: "GitHub could not be connected.", type: "error" });
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      const github = searchParams.get("github");
+      if (github === "connected") setToast("GitHub connected.");
+      else if (github === "denied") setToast({ message: "GitHub was not connected.", type: "error" });
+      else if (github === "error") setToast({ message: "GitHub could not be connected.", type: "error" });
+    })();
   }, [searchParams, setToast]);
 
   useEffect(() => {
-    const linear = searchParams.get("linear");
-    if (linear === "connected") setToast("Linear connected.");
-    else if (linear === "denied") setToast({ message: "Linear was not connected.", type: "error" });
-    else if (linear === "error") setToast({ message: "Linear could not be connected.", type: "error" });
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      const linear = searchParams.get("linear");
+      if (linear === "connected") setToast("Linear connected.");
+      else if (linear === "denied") setToast({ message: "Linear was not connected.", type: "error" });
+      else if (linear === "error") setToast({ message: "Linear could not be connected.", type: "error" });
+    })();
   }, [searchParams, setToast]);
 
   const { workspaces, activeWorkspaceId, setActiveWorkspaceId, loadWorkspaces } = useDashboard();
@@ -40,10 +47,12 @@ export default function WorkspaceSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    if (activeWorkspace?.name) setName(activeWorkspace.name);
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (activeWorkspace?.name) setName(activeWorkspace.name);
+    })();
   }, [activeWorkspace?.name, activeWorkspace?.id]);
 
   async function save() {

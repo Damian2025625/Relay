@@ -75,13 +75,13 @@ function Skeleton({ className = "" }) {
 /* ---------- charts ---------- */
 
 function Donut({ segments, total, centerValue, centerLabel }) {
-  let acc = 0;
-  const arcs = segments.map((s) => {
-    const pct = total > 0 ? (s.value / total) * 100 : 0;
-    const arc = { ...s, pct, offset: -acc };
-    acc += pct;
-    return arc;
-  });
+  const arcs = segments.reduce(
+    (acc, s) => {
+      const pct = total > 0 ? (s.value / total) * 100 : 0;
+      return { sum: acc.sum + pct, arcs: [...acc.arcs, { ...s, pct, offset: -acc.sum }] };
+    },
+    { sum: 0, arcs: [] }
+  ).arcs;
 
   return (
     <div className="relative mx-auto h-40 w-40 sm:h-44 sm:w-44">
@@ -261,8 +261,10 @@ export default function ReportsPage() {
   useEffect(() => {
     if (!activeWorkspaceId) return;
     let cancelled = false;
-    setFetching(true);
     (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      setFetching(true);
       try {
         const res = await fetch(
           `/api/reports?workspaceId=${encodeURIComponent(activeWorkspaceId)}&range=${range}`

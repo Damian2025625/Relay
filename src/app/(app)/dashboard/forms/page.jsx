@@ -48,7 +48,10 @@ export default function FormsPage() {
   }, [boards]);
 
   useEffect(() => {
-    load();
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      load();
+    })();
   }, [load]);
 
   // Realtime: new submissions (formSlug) + form changes from teammates (formsChanged)

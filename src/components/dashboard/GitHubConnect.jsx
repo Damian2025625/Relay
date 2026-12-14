@@ -50,7 +50,15 @@ export default function GitHubConnect({ workspaceId, canManage }) {
     setLoading(false);
   }, [workspaceId]);
 
-  useEffect(() => { loadConnection(); }, [loadConnection]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      await loadConnection();
+    })();
+    return () => { cancelled = true; };
+  }, [loadConnection]);
 
   useEffect(() => {
     function onClickOutside(e) {

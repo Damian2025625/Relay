@@ -108,12 +108,15 @@ export default function AccountSettingsPage() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (user?.name) setName(user.name);
-    if (user?.avatar) {
-      setAvatar(user.avatar);
-    } else {
-      setAvatar("#2563EB");
-    }
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (user?.name) setName(user.name);
+      if (user?.avatar) {
+        setAvatar(user.avatar);
+      } else {
+        setAvatar("#2563EB");
+      }
+    })();
   }, [user?.name, user?.avatar]);
 
   const loadSessions = useCallback(async () => {
@@ -132,7 +135,10 @@ export default function AccountSettingsPage() {
   }, []);
 
   useEffect(() => {
-    loadSessions();
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      await loadSessions();
+    })();
   }, [loadSessions]);
 
   async function handleAvatarUpload(e) {

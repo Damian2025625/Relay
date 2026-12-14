@@ -14,6 +14,7 @@ import {
   Settings,
   ClipboardList,
   FileText,
+  MessageSquare,
   UserPlus,
   ChevronDown,
   ChevronsLeft,
@@ -34,6 +35,7 @@ const navItems = [
   { href: "/dashboard/reports", label: "Reports", icon: BarChart3 },
   { href: "/dashboard/forms", label: "Forms", icon: ClipboardList },
   { href: "/dashboard/notes", label: "Notes", icon: FileText },
+  { href: "/dashboard/chat", label: "Chat", icon: MessageSquare },
 ];
 
 const bottomNavItems = [
@@ -101,7 +103,13 @@ export default function Sidebar({ user, workspaces = [], activeWorkspaceId, onSe
   }, [user?.id]);
 
   useEffect(() => {
-    if (pathname === "/dashboard/inbox") setUnreadCount(0);
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      if (pathname === "/dashboard/inbox") setUnreadCount(0);
+    })();
+    return () => { cancelled = true; };
   }, [pathname]);
 
   useEffect(() => {

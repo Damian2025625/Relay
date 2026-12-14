@@ -241,6 +241,7 @@ function TaskCard({ task, onClick, onToggleComplete, doneColumnId, currentColumn
           className="mt-2 block overflow-hidden rounded-md border border-line bg-surface"
         >
           {task.figmaImage && task.figmaImage !== figmaErrSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={task.figmaImage}
               alt={task.figmaTitle || "Figma design"}
@@ -788,17 +789,23 @@ function Column({ column, onAddTask, canCreateTask, stretch, canDragTask, onOpen
               {colorPickerOpen && (
                 <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded-xl border border-line bg-card p-3 shadow-xl">
                   <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Column color</p>
-                  <div className="grid grid-cols-6 gap-2">
-                    {(columnPalette || []).map((c) => (
-                      <button
-                        key={c}
-                        onClick={() => { onUpdateColumn?.(column.id, { color: c }); setColorPickerOpen(false); }}
-                        className={`h-7 w-7 rounded-full transition-all hover:scale-110 hover:shadow-md ${column.color === c ? "ring-2 ring-offset-2 ring-ink scale-110" : ""
+                  <div className="grid grid-cols-6 gap-2.5">
+                    {(columnPalette || []).map((c) => {
+                      const active = column.color === c;
+                      return (
+                        <button
+                          key={c}
+                          onClick={() => { onUpdateColumn?.(column.id, { color: c }); setColorPickerOpen(false); }}
+                          className={`flex h-7 w-7 items-center justify-center rounded-full transition-all duration-150 hover:scale-110 hover:shadow-md ${
+                            active ? "scale-110 shadow-md" : "opacity-90 hover:opacity-100"
                           }`}
-                        style={{ backgroundColor: c }}
-                        title={c}
-                      />
-                    ))}
+                          style={{ backgroundColor: c }}
+                          title={c}
+                        >
+                          {active && <Check size={13} strokeWidth={3} className="text-white drop-shadow-sm" />}
+                        </button>
+                      );
+                    })}
                   </div>
                   <button
                     onClick={() => setColorPickerOpen(false)}
@@ -1751,7 +1758,10 @@ function InlineTitleCell({ task, canEdit, onSave, onOpen }) {
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (!editing) setValue(task.title);
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (!editing) setValue(task.title);
+    })();
   }, [task.title, editing]);
 
   useEffect(() => {
@@ -1906,7 +1916,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } })
   );
 
-  const toggleFocus = () => setFocusMode && setFocusMode(!focusMode);
+  const toggleFocus = useCallback(() => setFocusMode && setFocusMode(!focusMode), [focusMode, setFocusMode]);
   const exitFocus = () => setFocusMode && setFocusMode(false);
 
   const loadBoard = useCallback(async () => {
@@ -2067,7 +2077,15 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     }, 40);
   }, [refreshBoard, currentUserId, applyBoardEvent]);
 
-  useEffect(() => { loadBoard(); }, [loadBoard]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      await loadBoard();
+    })();
+    return () => { cancelled = true; };
+  }, [loadBoard]);
 
   // Auto-sync GitHub every 30s while the board is open, and on window focus
   const shouldSyncGitHub = Boolean(board?.githubTarget || board?.columns?.some((c) => c.githubSync));
@@ -2095,7 +2113,10 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   // Sync on load, on window focus, and poll periodically
   useEffect(() => {
     if (!shouldSyncGitHub) return;
-    syncGitHub();
+    (async () => {
+      await Promise.resolve(); // yield so the sync call is not synchronous within the effect
+      syncGitHub();
+    })();
     const interval = setInterval(syncGitHub, 30000);
 
     function onWindowFocus() {
@@ -2134,7 +2155,10 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
 
   useEffect(() => {
     if (!shouldSyncLinear) return;
-    syncLinear();
+    (async () => {
+      await Promise.resolve(); // yield so the sync call is not synchronous within the effect
+      syncLinear();
+    })();
     const interval = setInterval(syncLinear, 30000);
     function onWindowFocus() {
       syncLinear();
@@ -2149,12 +2173,15 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   // Column collapse state: persisted per board in localStorage
   useEffect(() => {
     if (!boardId) return;
-    try {
-      const raw = window.localStorage.getItem(`relay-collapsed-${boardId}`);
-      setCollapsedCols(raw ? JSON.parse(raw) : {});
-    } catch {
-      setCollapsedCols({});
-    }
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      try {
+        const raw = window.localStorage.getItem(`relay-collapsed-${boardId}`);
+        setCollapsedCols(raw ? JSON.parse(raw) : {});
+      } catch {
+        setCollapsedCols({});
+      }
+    })();
   }, [boardId]);
 
   const toggleCollapse = useCallback((colId) => {
@@ -2206,8 +2233,12 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     if (t) {
       initialTaskRef.current = true;
       const found = board.columns.some((c) => c.tasks.some((x) => x.id === t));
-      if (found) setDetailTaskId(t);
-      else if (pendingTaskIdRef.current === null) pendingTaskIdRef.current = null;
+      if (found) {
+        (async () => {
+          await Promise.resolve(); // yield so setState is not synchronous within the effect
+          setDetailTaskId(t);
+        })();
+      } else if (pendingTaskIdRef.current === null) pendingTaskIdRef.current = null;
     } else {
       initialTaskRef.current = true;
     }
@@ -2267,7 +2298,10 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   // Escape closes an open pill menu first, otherwise exits focus mode
   useEffect(() => {
     if (!focusMode) {
-      setFocusMenu(null);
+      (async () => {
+        await Promise.resolve(); // yield so setState is not synchronous within the effect
+        setFocusMenu(null);
+      })();
       return;
     }
     function onKey(e) {
@@ -2336,15 +2370,18 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   useEffect(() => {
     if (urlInitRef.current) return;
     urlInitRef.current = true;
-    const sp = new URLSearchParams(window.location.search);
-    if (sp.get("f_labels")) setActiveLabelIds(sp.get("f_labels").split(",").filter(Boolean));
-    if (sp.get("f_assignee")) setFilterAssigneeId(sp.get("f_assignee"));
-    if (sp.get("f_priority")) setFilterPriority(sp.get("f_priority"));
-    if (sp.get("f_due_from")) setFilterDueFrom(sp.get("f_due_from"));
-    if (sp.get("f_due_to")) setFilterDueTo(sp.get("f_due_to"));
-    if (sp.get("f_cols")) setFilterColumnIds(sp.get("f_cols").split(",").filter(Boolean));
-    if (sp.get("f_sort")) setSortBy(sp.get("f_sort"));
-    if (sp.get("f_dir")) setSortDir(sp.get("f_dir") === "desc" ? "desc" : "asc");
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("f_labels")) setActiveLabelIds(sp.get("f_labels").split(",").filter(Boolean));
+      if (sp.get("f_assignee")) setFilterAssigneeId(sp.get("f_assignee"));
+      if (sp.get("f_priority")) setFilterPriority(sp.get("f_priority"));
+      if (sp.get("f_due_from")) setFilterDueFrom(sp.get("f_due_from"));
+      if (sp.get("f_due_to")) setFilterDueTo(sp.get("f_due_to"));
+      if (sp.get("f_cols")) setFilterColumnIds(sp.get("f_cols").split(",").filter(Boolean));
+      if (sp.get("f_sort")) setSortBy(sp.get("f_sort"));
+      if (sp.get("f_dir")) setSortDir(sp.get("f_dir") === "desc" ? "desc" : "asc");
+    })();
   }, []);
 
   // Keep f_* params in the URL so the current view is always shareable

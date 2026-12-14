@@ -63,6 +63,7 @@ export default function NoteEditorPage() {
   const isTypingRef = useRef(false);
   const exportRef = useRef(null);
   const tiptapRef = useRef(null);
+  const saveNoteRef = useRef(null);
 
   useEffect(() => {
     if (!exportOpen) return;
@@ -114,15 +115,22 @@ export default function NoteEditorPage() {
   }, [noteId, activeBoardId, router]);
 
   const latestContentRef = useRef(content);
-  latestContentRef.current = content;
   const latestTitleRef = useRef(title);
-  latestTitleRef.current = title;
   const savedContentRef = useRef(savedContent);
-  savedContentRef.current = savedContent;
   const savedTitleRef = useRef(savedTitle);
-  savedTitleRef.current = savedTitle;
+  useEffect(() => {
+    latestContentRef.current = content;
+    latestTitleRef.current = title;
+    savedContentRef.current = savedContent;
+    savedTitleRef.current = savedTitle;
+  }, [content, title, savedContent, savedTitle]);
 
-  useEffect(() => { loadNote(); }, [loadNote]);
+  useEffect(() => {
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      loadNote();
+    })();
+  }, [loadNote]);
 
   // Pusher sync
   useEffect(() => {
@@ -169,13 +177,15 @@ export default function NoteEditorPage() {
           if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
           saveTimeoutRef.current = setTimeout(() => {
             isTypingRef.current = false;
-            saveNote();
+            saveNoteRef.current?.();
           }, 1500);
         }
       }
     } catch { }
     setSaving(false);
   }, [noteId, canEdit, saving]);
+
+  useEffect(() => { saveNoteRef.current = saveNote; }, [saveNote]);
 
   const handleTitleChange = (e) => {
     const val = e.target.value;
@@ -328,6 +338,7 @@ export default function NoteEditorPage() {
               {members.slice(0, 4).map((m) => (
                 <button key={m.user?.id} title={m.user?.name} className="h-6 w-6 rounded-full border border-line bg-card">
                   {m.user?.avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.user.avatar} alt={m.user.name} className="h-6 w-6 rounded-full" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-muted">

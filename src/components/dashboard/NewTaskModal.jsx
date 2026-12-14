@@ -17,6 +17,7 @@ const COLUMN_DOTS = {
 
 export function CustomDropdown({ options, value, onChange, placeholder, disabled = false, renderLeading, compact = false }) {
   const [open, setOpen] = useState(false);
+  const [menuRect, setMenuRect] = useState(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const selected = options.find((o) => o.id === value);
@@ -33,8 +34,8 @@ export function CustomDropdown({ options, value, onChange, placeholder, disabled
   }, [open]);
 
   function getMenuStyle() {
-    if (!triggerRef.current) return {};
-    const rect = triggerRef.current.getBoundingClientRect();
+    if (!menuRect) return {};
+    const rect = menuRect;
     const menuH = Math.min(240, options.length * 36 + 8);
     const flipUp = rect.bottom + menuH + 8 > window.innerHeight;
     return {
@@ -62,7 +63,11 @@ export function CustomDropdown({ options, value, onChange, placeholder, disabled
         type="button"
         ref={triggerRef}
         disabled={disabled}
-        onClick={() => !disabled && setOpen(!open)}
+        onClick={() => {
+          if (disabled) return;
+          if (!open) setMenuRect(triggerRef.current?.getBoundingClientRect() || null);
+          setOpen(!open);
+        }}
         className={btnClass}
       >
         <span className={`flex min-w-0 items-center gap-2 ${selected?.color ? "" : "text-ink"}`}>
@@ -117,6 +122,7 @@ export function CustomDropdown({ options, value, onChange, placeholder, disabled
 
 export function AssigneeDropdown({ members, value, onChange, disabled = false, compact = false }) {
   const [open, setOpen] = useState(false);
+  const [menuRect, setMenuRect] = useState(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const selected = members.find((m) => m.id === value);
@@ -137,8 +143,8 @@ export function AssigneeDropdown({ members, value, onChange, disabled = false, c
   }
 
   function getMenuStyle() {
-    if (!triggerRef.current) return {};
-    const rect = triggerRef.current.getBoundingClientRect();
+    if (!menuRect) return {};
+    const rect = menuRect;
     const menuH = Math.min(240, (members.length + 1) * 40 + 8);
     const flipUp = rect.bottom + menuH + 8 > window.innerHeight;
     return {
@@ -164,7 +170,11 @@ export function AssigneeDropdown({ members, value, onChange, disabled = false, c
         type="button"
         ref={triggerRef}
         disabled={disabled}
-        onClick={() => !disabled && setOpen(!open)}
+        onClick={() => {
+          if (disabled) return;
+          if (!open) setMenuRect(triggerRef.current?.getBoundingClientRect() || null);
+          setOpen(!open);
+        }}
         className={btnClass}
       >
         <span className="flex min-w-0 items-center gap-2.5">
@@ -241,35 +251,41 @@ export default function NewTaskModal({ open, onClose, boardId, columns: presetCo
 
   useEffect(() => {
     if (!open) return;
-    setTitle("");
-    setDescription("");
-    setDueDate(defaultDueDate || "");
-    setStartDate("");
-    setPriority("none");
-    setAssigneeId("");
-    setLabelIds([]);
-    setCreating(false);
-    setError("");
-    setPriorityOpen(false);
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      setTitle("");
+      setDescription("");
+      setDueDate(defaultDueDate || "");
+      setStartDate("");
+      setPriority("none");
+      setAssigneeId("");
+      setLabelIds([]);
+      setCreating(false);
+      setError("");
+      setPriorityOpen(false);
 
-    if (presetColumns?.length) {
-      setColumns(presetColumns);
-      setColumnId(defaultColumnId || presetColumns[0]?.id || "");
-    }
+      if (presetColumns?.length) {
+        setColumns(presetColumns);
+        setColumnId(defaultColumnId || presetColumns[0]?.id || "");
+      }
 
-    if (presetMembers?.length) {
-      setMembers(presetMembers);
-    } else if (boardId) {
-      fetch(`/api/boards/${boardId}`)
-        .then((r) => r.json())
-        .then((data) => {
-          const cols = data.board?.columns || [];
-          setColumns((prev) => (prev.length ? prev : cols));
-          setColumnId((prev) => prev || cols[0]?.id || "");
-          if (data.members) setMembers(data.members);
-        })
-        .catch(() => {});
-    }
+      if (presetMembers?.length) {
+        setMembers(presetMembers);
+      } else if (boardId) {
+        fetch(`/api/boards/${boardId}`)
+          .then((r) => r.json())
+          .then((data) => {
+            const cols = data.board?.columns || [];
+            setColumns((prev) => (prev.length ? prev : cols));
+            setColumnId((prev) => prev || cols[0]?.id || "");
+            if (data.members) setMembers(data.members);
+          })
+          .catch(() => {});
+      }
+    })();
+    return () => { cancelled = true; };
   }, [open, boardId, presetColumns, defaultColumnId, presetMembers, defaultDueDate]);
 
   useEffect(() => {

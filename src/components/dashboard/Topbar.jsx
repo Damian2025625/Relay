@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from "
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { Bell, Plus, Search, ChevronDown, CheckCheck, Loader2, Menu, Sun, Moon, Sparkles } from "lucide-react";
+import { Bell, Plus, Search, ChevronDown, CheckCheck, Loader2, Menu, Sun, Moon, Brain } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import NewProjectModal from "./NewProjectModal";
 import NewTaskModal from "./NewTaskModal";
@@ -282,15 +282,15 @@ export default function Topbar({ user, workspaceName, workspaceRole, boards = []
           <Search size={16} />
         </button>
 
-        {/* Ask AI */}
+        {/* Ask AI — same 36px square as the bell and theme toggle, so the only
+            thing that marks it as AI is the icon itself. */}
         <button
           onClick={() => setShowAiChat(true)}
           title="Relay AI Assistant (⌘J / Ctrl+J)"
-          className="flex h-9 w-9 sm:w-auto shrink-0 items-center justify-center sm:justify-start gap-1.5 rounded-lg border border-brand/20 bg-brand/[0.05] px-0 sm:px-2.5 text-brand transition-colors hover:bg-brand/10 hover:border-brand/40"
+          aria-label="Ask AI"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-brand transition-colors hover:bg-brand/10 hover:border-brand/40"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/relay-assistant-emblem.png" alt="Relay Assistant" className="h-5 w-5 shrink-0 object-contain" />
-          <span className="hidden sm:inline text-[13px] font-semibold">Ask AI</span>
+          <Brain size={16} />
         </button>
 
         {/* Theme toggle */}

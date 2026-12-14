@@ -38,7 +38,15 @@ export default function CustomFieldsManager({ boardId, canEdit = true }) {
     setLoading(false);
   }, [boardId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      await load();
+    })();
+    return () => { cancelled = true; };
+  }, [load]);
 
   function resetForm() {
     setName("");

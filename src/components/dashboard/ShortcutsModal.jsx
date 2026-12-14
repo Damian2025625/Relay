@@ -149,19 +149,6 @@ export default function ShortcutsModal({ open, onClose }) {
               })
             )}
           </div>
-
-          {/* Footer note */}
-          <div className="border-t border-line bg-surface/40 px-5 py-3 text-[12px] text-muted flex items-center justify-between">
-            <span>
-              💡 Context-Aware: Shortcuts automatically show guidance toasts if pressed in the wrong view.
-            </span>
-            <button
-              onClick={onClose}
-              className="rounded-lg bg-surface border border-line px-3 py-1 text-[12px] font-semibold text-ink hover:bg-card"
-            >
-              Got it
-            </button>
-          </div>
         </motion.div>
       </motion.div>
     </AnimatePresence>

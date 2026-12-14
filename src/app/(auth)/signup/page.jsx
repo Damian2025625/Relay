@@ -188,14 +188,13 @@ function SignupContent() {
           <GoogleIcon />
           Google
         </a>
-        <button
-          type="button"
-          onClick={() => setError("GitHub sign-up is coming soon. Please continue with Google or your email.")}
+        <a
+          href="/api/auth/github"
           className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-card py-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface"
         >
           <GithubIcon />
           GitHub
-        </button>
+        </a>
       </div>
 
       {/* Sign in link */}

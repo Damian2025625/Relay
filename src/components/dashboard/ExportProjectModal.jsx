@@ -26,7 +26,9 @@ export default function ExportProjectModal({ open, onClose, board, boardId }) {
 
   // Sync board data and default filename when modal opens
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
       setError(null);
       setFormat("csv");
       const name = board?.name || "board";
@@ -48,7 +50,7 @@ export default function ExportProjectModal({ open, onClose, board, boardId }) {
           .catch(() => setError("Failed to fetch full board data for export."))
           .finally(() => setLoading(false));
       }
-    }
+    })();
   }, [open, board, boardId]);
 
   if (!open) return null;

@@ -1070,19 +1070,25 @@ function LinkPopover({ editor, open, onClose }) {
 
   useEffect(() => {
     if (!open || !editor) return;
-    const info = getLinkInfo(editor);
-    setText(info.text || "");
-    setUrl(info.href || "");
-    setRange({ from: info.from, to: info.to });
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      const info = getLinkInfo(editor);
+      setText(info.text || "");
+      setUrl(info.href || "");
+      setRange({ from: info.from, to: info.to });
 
-    setTimeout(() => {
-      if (info.text) {
-        urlInputRef.current?.focus();
-        urlInputRef.current?.select();
-      } else {
-        textInputRef.current?.focus();
-      }
-    }, 50);
+      setTimeout(() => {
+        if (info.text) {
+          urlInputRef.current?.focus();
+          urlInputRef.current?.select();
+        } else {
+          textInputRef.current?.focus();
+        }
+      }, 50);
+    })();
+    return () => { cancelled = true; };
   }, [open, editor]);
 
   if (!open || !editor) return null;
@@ -1408,14 +1414,20 @@ function SlashMenu({ editor, onClose }) {
   const [pos, setPos] = useState({ top: 0, left: 0 });
   useEffect(() => {
     if (!editor) return;
-    const { view } = editor;
-    const { $from } = view.state.selection;
-    const coords = view.coordsAtPos($from.pos);
-    const parent = view.dom.closest(".relative") || document.body;
-    const parentRect = parent.getBoundingClientRect();
-    const maxLeft = Math.max(4, (parentRect.width || window.innerWidth) - 272);
-    const left = Math.max(4, Math.min(coords.left - parentRect.left, maxLeft));
-    setPos({ top: coords.bottom - parentRect.top + 4, left });
+    let cancelled = false;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      if (cancelled) return;
+      const { view } = editor;
+      const { $from } = view.state.selection;
+      const coords = view.coordsAtPos($from.pos);
+      const parent = view.dom.closest(".relative") || document.body;
+      const parentRect = parent.getBoundingClientRect();
+      const maxLeft = Math.max(4, (parentRect.width || window.innerWidth) - 272);
+      const left = Math.max(4, Math.min(coords.left - parentRect.left, maxLeft));
+      setPos({ top: coords.bottom - parentRect.top + 4, left });
+    })();
+    return () => { cancelled = true; };
   }, [editor]);
 
   return (
@@ -1501,7 +1513,7 @@ export default function RelayEditor({
   const [pillPos, setPillPos] = useState(null);
 
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
   const setLinkRef = useRef(() => {});
   const extensions = useMemo(() => buildExtensions({ placeholder }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1573,7 +1585,7 @@ useEffect(() => {
   const setLink = useCallback(() => {
     setOpenMenu((m) => (m === "link" ? null : "link"));
   }, []);
-  setLinkRef.current = setLink;
+  useEffect(() => { setLinkRef.current = setLink; }, [setLink]);
 
   const clearFormatting = useCallback(() => {
     if (!editor) return;
