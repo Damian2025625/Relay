@@ -162,6 +162,9 @@ export default function CommandPalette({
       },
     },
     {
+      // Not shown by default — it only surfaces when the query matches it, so
+      // the sheet stays discoverable for mouse users without adding a row to
+      // the empty palette. `?` opens it directly.
       id: "shortcuts-sheet",
       title: "Keyboard shortcuts cheat sheet",
       category: "Help",
@@ -282,13 +285,13 @@ export default function CommandPalette({
     },
   }));
 
-  // Flattened array of all currently displayed selectable items
-  const flatItems = [
-    ...searchBoardItems,
-    ...searchTaskItems,
-    ...filteredActions,
-    ...filteredNav,
-  ];
+  // Flattened array of all currently displayed selectable items.
+  // With an empty query the palette shows no rows at all: it is a search box
+  // first, and dumping 13 command rows at the user is what made it feel loud.
+  // Commands only appear once the query matches them.
+  const flatItems = isSearchActive
+    ? [...searchBoardItems, ...searchTaskItems, ...filteredActions, ...filteredNav]
+    : [];
 
   // Keep selection bounded
   useEffect(() => {
@@ -351,7 +354,7 @@ export default function CommandPalette({
                 setSelectedIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Type a command or search tasks & projects..."
+              placeholder="Search tasks and projects..."
               className="flex-1 bg-transparent text-[15px] font-medium text-ink placeholder:text-muted focus:outline-none"
             />
             {searching ? (
@@ -366,9 +369,23 @@ export default function CommandPalette({
           {/* Results List */}
           <div ref={listRef} className="max-h-[380px] overflow-y-auto p-2">
             {flatItems.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-muted">
-                No commands or matching items found for &quot;{query}&quot;
-              </div>
+              isSearchActive ? (
+                <div className="py-8 text-center text-[13px] text-muted">
+                  No matches for &quot;{query}&quot;
+                </div>
+              ) : (
+                <div className="px-4 py-7 text-center">
+                  <p className="text-[13px] font-semibold text-ink">
+                    Search tasks and projects
+                  </p>
+                  <p className="mx-auto mt-1.5 max-w-[400px] text-[12px] leading-5 text-muted">
+                    Find anything in this workspace by name, or type a command —{" "}
+                    <span className="font-medium text-ink">new task</span>,{" "}
+                    <span className="font-medium text-ink">import</span>,{" "}
+                    <span className="font-medium text-ink">theme</span>.
+                  </p>
+                </div>
+              )
             ) : (
               <div className="space-y-1">
                 {flatItems.map((item, idx) => {
@@ -447,16 +464,6 @@ export default function CommandPalette({
                 <kbd className="rounded border border-line bg-card px-1.5 py-0.5 font-sans font-semibold">↵</kbd> select
               </span>
             </div>
-            <button
-              onClick={() => {
-                onClose();
-                onOpenShortcuts?.();
-              }}
-              className="flex items-center gap-1 hover:text-ink font-semibold"
-            >
-              <Keyboard size={13} />
-              All shortcuts
-            </button>
           </div>
         </motion.div>
       </motion.div>

@@ -90,7 +90,6 @@ import DatePicker from "./DatePicker";
 import TaskDetailModal from "./TaskDetailModal";
 import LabelManagerModal from "./LabelManagerModal";
 import SprintModal from "./SprintModal";
-import CommandPalette from "./CommandPalette";
 import { ToastContainer } from "./Toast";
 import { subscribeChannel } from "@/lib/realtime-client";
 
@@ -1860,9 +1859,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   const [focusMenu, setFocusMenu] = useState(null);
   const [activeTask, setActiveTask] = useState(null);
   const [detailTaskId, setDetailTaskId] = useState(null);
-  const pendingTaskIdRef = useRef(null);
-  const initialTaskRef = useRef(false);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const lastTaskParamRef = useRef(null);  const [filterOpen, setFilterOpen] = useState(false);
   const [activeLabelIds, setActiveLabelIds] = useState([]);
   const [filterAssigneeId, setFilterAssigneeId] = useState("");
   const [filterDueFrom, setFilterDueFrom] = useState("");
@@ -1883,7 +1880,6 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   const urlInitRef = useRef(false);
   const syncSkippedRef = useRef(false);
   const [labelManagerOpen, setLabelManagerOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
   const [newColumnColor, setNewColumnColor] = useState("#6B7280");
@@ -2216,32 +2212,25 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     };
   }, [boardId, scheduleRefresh]);
 
-  // Open a pending task once its board has loaded (cross-board search navigation)
+  // Permalink: open the task in ?task=. This deliberately re-arms whenever the
+  // param disappears instead of latching once: the old `initialTaskRef` was set
+  // on the very first board load, so any later navigation to ?task= (command
+  // palette, notification link) was ignored and Enter appeared to do nothing.
   useEffect(() => {
-    if (!board || !pendingTaskIdRef.current) return;
-    const found = board.columns.some((c) => c.tasks.some((t) => t.id === pendingTaskIdRef.current));
-    if (found) {
-      setDetailTaskId(pendingTaskIdRef.current);
-      pendingTaskIdRef.current = null;
-    }
-  }, [board]);
-
-  // Permalink: open task from ?task= once the board loads
-  useEffect(() => {
-    if (!board || initialTaskRef.current) return;
+    if (!board) return;
     const t = searchParams.get("task");
-    if (t) {
-      initialTaskRef.current = true;
-      const found = board.columns.some((c) => c.tasks.some((x) => x.id === t));
-      if (found) {
-        (async () => {
-          await Promise.resolve(); // yield so setState is not synchronous within the effect
-          setDetailTaskId(t);
-        })();
-      } else if (pendingTaskIdRef.current === null) pendingTaskIdRef.current = null;
-    } else {
-      initialTaskRef.current = true;
+    if (!t) {
+      lastTaskParamRef.current = null;
+      return;
     }
+    if (lastTaskParamRef.current === t) return; // already applied this one
+    const found = board.columns.some((c) => c.tasks.some((x) => x.id === t));
+    if (!found) return; // wait until the task is part of the loaded board
+    lastTaskParamRef.current = t;
+    (async () => {
+      await Promise.resolve(); // yield so setState is not synchronous within the effect
+      setDetailTaskId(t);
+    })();
   }, [board, searchParams]);
 
   // Permalink: keep ?task= in sync with the open modal
@@ -2249,7 +2238,12 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
     if (detailTaskId) url.searchParams.set("task", detailTaskId);
-    else url.searchParams.delete("task");
+    else {
+      url.searchParams.delete("task");
+      // Closing clears the guard too, so picking the same task again re-opens
+      // it even if searchParams never reflects this replaceState.
+      lastTaskParamRef.current = null;
+    }
     window.history.replaceState(null, "", url);
   }, [detailTaskId]);
 
@@ -2407,23 +2401,11 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
     window.history.replaceState(null, "", url);
   }, [activeLabelIds, filterAssigneeId, filterPriority, filterDueFrom, filterDueTo, filterColumnIds, sortBy, sortDir]);
 
-  // ⌘K / Ctrl+K or topbar Search opens the command palette
-  useEffect(() => {
-    function onKey(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      }
-      if (e.key === "Escape" && paletteOpen) setPaletteOpen(false);
-    }
-    function onOpenSearch() { setPaletteOpen(true); }
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("open-search", onOpenSearch);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("open-search", onOpenSearch);
-    };
-  }, [paletteOpen]);
+  // ⌘K / Ctrl+K and the topbar Search open the command palette owned by the
+  // dashboard layout. BoardView used to render a second palette that listened
+  // to the same `open-search` event, so search opened two stacked overlays:
+  // Enter closed the top one and left the other covering the screen, which
+  // looked like "nothing happened".
 
   function toggleFilterLabel(labelId) {
     setActiveLabelIds((ids) =>
@@ -3077,23 +3059,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
         onUpdated={refreshBoard}
       />
 
-      {/* Command palette */}
-      <CommandPalette
-        open={paletteOpen}
-        workspaceId={workspaceId}
-        boards={boards}
-        onClose={() => setPaletteOpen(false)}
-        onOpenBoard={(id) => { onSelectBoard?.(id); setPaletteOpen(false); }}
-        onOpenTask={(boardIdForTask, taskId) => {
-          setPaletteOpen(false);
-          if (boardIdForTask !== boardId) {
-            pendingTaskIdRef.current = taskId;
-            onSelectBoard?.(boardIdForTask);
-          } else {
-            setDetailTaskId(taskId);
-          }
-        }}
-      />
+      {/* Command palette lives in the dashboard layout — see the note above. */}
 
       {/* Focus mode floating tool pill */}
       <AnimatePresence>
