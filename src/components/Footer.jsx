@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
 const socials = [
   {
@@ -18,18 +19,37 @@ const socials = [
   },
 ];
 
+// Every href below points at something that actually exists:
+//   #features / #integrations are section ids on this page,
+//   /docs is the how-to-use guide (shares content with the Ask AI assistant),
+//   /privacy#security is the Security section of the privacy policy,
+//   Contact is a mailto. "Changelog" is still "#" — there are no releases to
+//   list yet; remove the entry or build /changelog when the first ships.
 const columns = [
   {
     heading: "Product",
-    links: ["Features", "Integrations", "Changelog", "Docs"],
+    links: [
+      { label: "Features", href: "#features" },
+      { label: "Integrations", href: "#integrations" },
+      { label: "Docs", href: "/docs" },
+    ],
   },
   {
     heading: "Company",
-    links: ["About", "Blog", "Careers", "Contact"],
+    links: [
+      { label: "About", href: "#" },
+      { label: "Blog", href: "#" },
+      { label: "Careers", href: "#" },
+      { label: "Contact", href: "mailto:kanzegwu@gmail.com" },
+    ],
   },
   {
     heading: "Legal",
-    links: ["Privacy", "Terms", "Security"],
+    links: [
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+      { label: "Security", href: "/privacy#security" },
+    ],
   },
 ];
 
@@ -77,16 +97,26 @@ export default function Footer() {
             <div key={col.heading}>
               <h4 className="text-[13px] font-bold text-white dark:text-black">{col.heading}</h4>
               <ul className="mt-4 flex flex-col gap-3">
-                {col.links.map((link) => (
-                  <li key={link}>
-                    <a
-                      href="#"
-                      className="text-[14px] text-white/50 transition-colors hover:text-white dark:text-black/50 dark:hover:text-black"
-                    >
-                      {link}
-                    </a>
-                  </li>
-                ))}
+                {col.links.map(({ label, href }) => {
+                  const className =
+                    "text-[14px] text-white/50 transition-colors hover:text-white dark:text-black/50 dark:hover:text-black";
+                  // In-app routes use <Link> for client-side navigation; page
+                  // anchors and mailto stay plain <a>.
+                  const isInternal = href.startsWith("/");
+                  return (
+                    <li key={label}>
+                      {isInternal ? (
+                        <Link href={href} className={className}>
+                          {label}
+                        </Link>
+                      ) : (
+                        <a href={href} className={className}>
+                          {label}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

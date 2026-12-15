@@ -39,6 +39,8 @@ function IntegrationsInner() {
 
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState([]);
+  const [showManualWebhook, setShowManualWebhook] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [busy, setBusy] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -101,6 +103,19 @@ function IntegrationsInner() {
     })();
   }, [searchParams, load]);
 
+  // Slack redirects back here after the OAuth handshake
+  useEffect(() => {
+    const status = searchParams.get("slack");
+    if (!status) return;
+    (async () => {
+      await Promise.resolve();
+      if (status === "connected") setToast("Slack connected.");
+      else if (status === "denied") setToast({ message: "Slack authorization was cancelled.", type: "error" });
+      else setToast({ message: "Slack could not be connected.", type: "error" });
+      await load();
+    })();
+  }, [searchParams, load]);
+
   async function saveWebhook(patch) {
     setBusy("save-webhook");
     try {
@@ -143,17 +158,17 @@ function IntegrationsInner() {
   }
 
   async function removeWebhook() {
-    if (!window.confirm("Remove the webhook and stop posting to Slack or Teams?")) return;
+    setConfirmRemoveOpen(false);
     setBusy("remove-webhook");
     try {
       const res = await fetch(`/api/workspaces/${activeWorkspace.id}/integrations?target=webhook`, {
         method: "DELETE",
       });
       if (res.ok) {
-        setWebhook({ configured: false, enabled: false, provider: null, events: [], url: "" });
+        setWebhook({ configured: false, enabled: false, provider: null, events: [], url: "", teamName: null, channel: null, oauthConfigured: webhook.oauthConfigured });
         setUrl("");
         setEvents([]);
-        setToast("Webhook removed.");
+        setToast("Slack / webhook disconnected.");
       }
     } catch {}
     setBusy(null);
@@ -235,7 +250,7 @@ function IntegrationsInner() {
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-bold text-ink">Slack or Teams</h2>
             <p className="mt-0.5 text-[13px] text-muted">
-              Paste an incoming webhook URL and Relay posts task updates to that channel.
+              Connect a Slack channel in one click or paste a Slack / Teams webhook URL to post task updates.
             </p>
           </div>
           {webhook.configured && canManage && (
@@ -266,54 +281,104 @@ function IntegrationsInner() {
           </p>
         ) : (
           <>
-            <div className="mt-5">
-              <label className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wider text-muted">
-                Webhook URL
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="url"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://hooks.slack.com/services/..."
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2.5 text-[13px] text-ink placeholder:text-faint focus:border-brand focus:outline-none"
-                />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => saveWebhook({ webhookUrl: url })}
-                    disabled={busy === "save-webhook" || !url.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-                  >
-                    {busy === "save-webhook" && <Loader2 size={13} className="animate-spin" />}
-                    Save
-                  </button>
-                  {webhook.configured && (
-                    <>
-                      <button
-                        onClick={sendTest}
-                        disabled={busy === "test"}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface disabled:opacity-50"
+            <div className="mt-5 space-y-4">
+              {/* 1-click Slack OAuth */}
+              {(webhook.oauthConfigured || webhook.teamName || webhook.configured) && (
+                <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-ink">
+                      {webhook.teamName
+                        ? `Connected to ${webhook.teamName}${webhook.channel ? ` · ${webhook.channel}` : ""}`
+                        : webhook.configured
+                          ? `Connected (${webhook.provider === "teams" ? "Microsoft Teams" : "Slack"} webhook)`
+                          : "Connect with Slack"}
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-muted">
+                      {webhook.teamName || webhook.configured
+                        ? "Task notifications are routed directly to your chosen channel."
+                        : "Authorize Relay and pick a Slack channel without copying webhook URLs."}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {webhook.oauthConfigured && (
+                      <a
+                        href={`/api/slack/oauth?workspaceId=${activeWorkspace?.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-blue-700"
                       >
-                        {busy === "test" ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
-                        Test
-                      </button>
-                      <button
-                        onClick={removeWebhook}
-                        disabled={busy === "remove-webhook"}
-                        className="inline-flex items-center rounded-lg border border-red-200 px-3 py-2.5 text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
-                        title="Remove webhook"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </>
-                  )}
+                        <ExternalLink size={13} />
+                        {webhook.teamName ? "Reconnect Slack" : "Connect Slack"}
+                      </a>
+                    )}
+                    {webhook.configured && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={sendTest}
+                          disabled={busy === "test"}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-2 text-[12px] font-medium text-ink transition-colors hover:bg-surface disabled:opacity-50"
+                        >
+                          {busy === "test" ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
+                          Test
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveOpen(true)}
+                          disabled={busy === "remove-webhook"}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-card px-3 py-2 text-[12px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                          title="Disconnect Slack / webhook"
+                        >
+                          <Trash2 size={13} />
+                          Disconnect
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-              {webhook.provider && (
-                <p className="mt-1.5 text-[12px] text-muted">
-                  Detected {webhook.provider === "teams" ? "Microsoft Teams" : "Slack"} webhook.
-                </p>
               )}
+
+              {/* Manual Webhook URL (Slack / Teams) */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowManualWebhook((v) => !v)}
+                  className="text-[12px] font-medium text-brand hover:underline"
+                >
+                  {showManualWebhook || (!webhook.oauthConfigured && !webhook.teamName)
+                    ? "Hide custom webhook URL"
+                    : "Or paste a custom webhook URL (Slack / Microsoft Teams)"}
+                </button>
+
+                {(showManualWebhook || (!webhook.oauthConfigured && !webhook.teamName)) && (
+                  <div className="mt-3">
+                    <label className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wider text-muted">
+                      Webhook URL
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="url"
+                        value={url}
+                        onChange={(e) => setUrl(e.target.value)}
+                        placeholder="https://hooks.slack.com/services/..."
+                        className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2.5 text-[13px] text-ink placeholder:text-faint focus:border-brand focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => saveWebhook({ webhookUrl: url })}
+                        disabled={busy === "save-webhook" || !url.trim()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                      >
+                        {busy === "save-webhook" && <Loader2 size={13} className="animate-spin" />}
+                        Save
+                      </button>
+                    </div>
+                    {webhook.provider && !webhook.teamName && (
+                      <p className="mt-1.5 text-[12px] text-muted">
+                        Detected {webhook.provider === "teams" ? "Microsoft Teams" : "Slack"} webhook.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {webhook.configured && (
@@ -461,6 +526,35 @@ function IntegrationsInner() {
           </div>
         )}
       </section>
+
+      {confirmRemoveOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-xl">
+            <h3 className="text-base font-semibold text-ink">
+              Disconnect Slack / Webhook?
+            </h3>
+            <p className="mt-2 text-[13px] text-muted">
+              Relay will stop posting task updates to your Slack or Teams channel. You can reconnect at any time.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmRemoveOpen(false)}
+                className="rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-surface/80"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={removeWebhook}
+                className="rounded-lg bg-red-600 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-red-700"
+              >
+                Disconnect
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastContainer toast={toast} onDone={() => setToast(null)} />
     </SettingsShell>

@@ -90,6 +90,8 @@ model Integration {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   slackWebhookUrl String?
+  slackTeamName   String?
+  slackChannel    String?
   slackEnabled    Boolean @default(false)
   slackEvents     Json?
 

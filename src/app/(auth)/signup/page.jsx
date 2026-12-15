@@ -151,9 +151,14 @@ function SignupContent() {
         {/* Terms */}
         <p className="text-[12px] leading-5 text-muted">
           By creating an account, you agree to our{" "}
-          <a href="#" className="font-medium text-brand hover:underline">Terms</a>{" "}
+          <Link href="/terms" className="font-medium text-brand hover:underline">
+            Terms
+          </Link>{" "}
           and{" "}
-          <a href="#" className="font-medium text-brand hover:underline">Privacy Policy</a>.
+          <Link href="/privacy" className="font-medium text-brand hover:underline">
+            Privacy Policy
+          </Link>
+          .
         </p>
 
         {/* Error */}

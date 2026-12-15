@@ -27,7 +27,7 @@ export async function GET(request, { params }) {
   const integration = await prisma.integration.findUnique({ where: { workspaceId } });
   if (!integration) {
     return NextResponse.json({
-      webhook: { configured: false, enabled: false, provider: null, events: [], url: "" },
+      webhook: { configured: false, enabled: false, provider: null, events: [], url: "", teamName: null, channel: null, oauthConfigured: Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET) },
       google: { connected: false, enabled: false, calendarId: "primary" },
     });
   }
@@ -39,6 +39,9 @@ export async function GET(request, { params }) {
       provider: detectProvider(integration.slackWebhookUrl),
       events: Array.isArray(integration.slackEvents) ? integration.slackEvents : [],
       url: integration.slackWebhookUrl || "",
+      teamName: integration.slackTeamName || null,
+      channel: integration.slackChannel || null,
+      oauthConfigured: Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET),
     },
     google: {
       connected: !!integration.googleAccessToken,
@@ -64,8 +67,12 @@ export async function PUT(request, { params }) {
         return NextResponse.json({ error: "The webhook URL must start with http:// or https://" }, { status: 400 });
       }
       data.slackWebhookUrl = url;
+      data.slackTeamName = null;
+      data.slackChannel = null;
     } else {
       data.slackWebhookUrl = null;
+      data.slackTeamName = null;
+      data.slackChannel = null;
     }
   }
 
@@ -95,6 +102,9 @@ export async function PUT(request, { params }) {
       provider: detectProvider(integration.slackWebhookUrl),
       events: Array.isArray(integration.slackEvents) ? integration.slackEvents : [],
       url: integration.slackWebhookUrl || "",
+      teamName: integration.slackTeamName || null,
+      channel: integration.slackChannel || null,
+      oauthConfigured: Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET),
     },
     google: {
       connected: !!integration.googleAccessToken,
@@ -150,7 +160,13 @@ export async function DELETE(request, { params }) {
 
   await prisma.integration.updateMany({
     where: { workspaceId },
-    data: { slackWebhookUrl: null, slackEnabled: false, slackEvents: [] },
+    data: {
+      slackWebhookUrl: null,
+      slackTeamName: null,
+      slackChannel: null,
+      slackEnabled: false,
+      slackEvents: [],
+    },
   });
   return NextResponse.json({ ok: true, disconnected: "webhook" });
 }

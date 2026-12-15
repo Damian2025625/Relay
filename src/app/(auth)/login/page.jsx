@@ -268,6 +268,19 @@ function LoginContent() {
           Create an account
         </Link>
       </p>
+
+      {/* Legal */}
+      <p className="mt-4 text-center text-[12px] leading-5 text-muted">
+        By continuing you agree to our{" "}
+        <Link href="/terms" className="font-medium text-brand hover:underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="font-medium text-brand hover:underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </>
   );
 }

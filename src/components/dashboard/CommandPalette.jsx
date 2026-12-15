@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Inbox,
   FileText,
+  BookOpen,
   Settings,
   PanelLeftClose,
   Sparkles,
@@ -243,6 +244,17 @@ export default function CommandPalette({
       run: () => {
         onClose();
         router.push("/dashboard/settings");
+      },
+    },
+    {
+      // Public route outside the app shell — same docs page the footer links.
+      id: "nav-docs",
+      title: "Go to Docs",
+      category: "Navigation",
+      icon: BookOpen,
+      run: () => {
+        onClose();
+        router.push("/docs");
       },
     },
   ];
