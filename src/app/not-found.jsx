@@ -47,11 +47,7 @@ export default function NotFound() {
             />
           </div>
 
-          <div className="rounded-full border border-line bg-surface px-3 py-1 font-mono text-xs font-semibold text-brand">
-            404 · Not found
-          </div>
-
-          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             This page doesn&apos;t exist
           </h1>
 
