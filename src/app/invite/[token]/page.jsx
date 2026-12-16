@@ -3,6 +3,7 @@
 import { useEffect, useState, use, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Skeleton } from "@/components/Skeleton";
 
 function InviteContent({ token }) {
   const router = useRouter();
@@ -81,8 +82,20 @@ function InviteContent({ token }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-card">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+      <div className="flex min-h-screen items-center justify-center bg-card px-6">
+        <div className="w-full max-w-[440px] space-y-4">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-64" />
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <div className="space-y-3">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }

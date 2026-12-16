@@ -19,10 +19,10 @@ import {
   Settings,
   PanelLeftClose,
   Sparkles,
-  Loader2,
   Download,
 } from "lucide-react";
 import { toggleTheme, isDark } from "@/lib/theme";
+import { Skeleton } from "@/components/Skeleton";
 
 export default function CommandPalette({
   open,
@@ -370,7 +370,7 @@ export default function CommandPalette({
               className="flex-1 bg-transparent text-[15px] font-medium text-ink placeholder:text-muted focus:outline-none"
             />
             {searching ? (
-              <Loader2 size={16} className="animate-spin text-muted" />
+              <span className="text-[11px] font-medium text-muted">Searching…</span>
             ) : (
               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-muted">
                 ESC
@@ -380,7 +380,19 @@ export default function CommandPalette({
 
           {/* Results List */}
           <div ref={listRef} className="max-h-[380px] overflow-y-auto p-2">
-            {flatItems.length === 0 ? (
+            {searching && flatItems.length === 0 ? (
+              <div className="space-y-1 p-1">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-lg px-3 py-2.5">
+                    <Skeleton className="h-7 w-7 shrink-0 rounded-md" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className="h-3.5 w-1/2" />
+                      <Skeleton className="h-3 w-1/4" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : flatItems.length === 0 ? (
               isSearchActive ? (
                 <div className="py-8 text-center text-[13px] text-muted">
                   No matches for &quot;{query}&quot;

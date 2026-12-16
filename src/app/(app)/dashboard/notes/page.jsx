@@ -10,6 +10,7 @@ import { useDashboard } from "../context";
 import { subscribeChannel } from "@/lib/realtime-client";
 import { ToastContainer } from "@/components/dashboard/Toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { SkeletonList } from "@/components/Skeleton";
 
 export default function NotesPage() {
   const router = useRouter();
@@ -189,8 +190,8 @@ export default function NotesPage() {
 
   if (loading && notes.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+      <div className="h-full p-4 sm:p-6">
+        <SkeletonList rows={7} />
       </div>
     );
   }

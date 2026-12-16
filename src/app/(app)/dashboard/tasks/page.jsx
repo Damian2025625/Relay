@@ -4,13 +4,14 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   CalendarClock, CheckCircle2, SlidersHorizontal, ArrowUpDown, Flag, Calendar,
-  MessageSquare, Paperclip, ListChecks, FolderKanban, Loader2, Inbox,
+  MessageSquare, Paperclip, ListChecks, FolderKanban, Inbox,
   AlertTriangle, Sun, Clock, ChevronDown, X, Search,
 } from "lucide-react";
 import { PRIORITIES, getPriority } from "@/lib/priority";
 import { CustomDropdown } from "@/components/dashboard/NewTaskModal";
 import DatePicker from "@/components/dashboard/DatePicker";
 import TimeSummaryCard from "@/components/dashboard/TimeSummaryCard";
+import { SkeletonList } from "@/components/Skeleton";
 
 const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
 
@@ -584,9 +585,8 @@ export default function MyTasksPage() {
 
         {/* Task list */}
         {loading ? (
-          <div className="mt-16 flex items-center justify-center gap-2 text-[13px] text-muted">
-            <Loader2 size={16} className="animate-spin" />
-            Loading tasks...
+          <div className="mt-6">
+            <SkeletonList rows={8} />
           </div>
         ) : filtered.length === 0 ? (
           <div className="mt-16 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line bg-card/50 py-16 text-center">

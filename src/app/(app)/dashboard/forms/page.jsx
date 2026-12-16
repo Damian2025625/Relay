@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ClipboardList, Plus, Loader2, Copy, Check, ExternalLink, Pencil, Trash2, MoreHorizontal,
+  ClipboardList, Plus, Copy, Check, ExternalLink, Pencil, Trash2, MoreHorizontal,
 } from "lucide-react";
 import { useDashboard } from "../context";
 import FormEditorModal from "@/components/dashboard/FormEditorModal";
 import { subscribeChannel } from "@/lib/realtime-client";
+import { SkeletonCards } from "@/components/Skeleton";
 
 export default function FormsPage() {
   const { boards = [], activeWorkspace, activeBoardId } = useDashboard() || {};
@@ -126,9 +127,8 @@ export default function FormsPage() {
       </div>
 
       {loading ? (
-        <div className="mt-16 flex items-center justify-center gap-2 text-[13px] text-muted">
-          <Loader2 size={16} className="animate-spin" />
-          Loading forms...
+        <div className="mt-5">
+          <SkeletonCards count={6} />
         </div>
       ) : forms.length === 0 && !canManage ? (
         <div className="mt-16 flex flex-col items-center rounded-xl border border-dashed border-line py-16 text-center">

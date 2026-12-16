@@ -28,6 +28,7 @@ import {
 import { useDashboard } from "../../context";
 import SettingsShell from "@/components/dashboard/SettingsShell";
 import { ToastContainer } from "@/components/dashboard/Toast";
+import { Skeleton } from "@/components/Skeleton";
 
 const AVATAR_COLORS = [
   { name: "Brand Blue", value: "#2563EB" },
@@ -640,9 +641,17 @@ export default function AccountSettingsPage() {
 
           <div className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface/50">
             {loadingSessions && sessions.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-muted">
-                <Loader2 size={16} className="animate-spin text-brand" />
-                Loading active sessions...
+              <div className="divide-y divide-line">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+                    <Skeleton className="h-7 w-7 shrink-0 rounded-lg" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className="h-3.5 w-44" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                    <Skeleton className="h-5 w-16 shrink-0 rounded-full" />
+                  </div>
+                ))}
               </div>
             ) : sessions.length === 0 ? (
               <div className="p-6 text-center text-[13px] text-muted">

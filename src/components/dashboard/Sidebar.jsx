@@ -58,11 +58,8 @@ export default function Sidebar({ user, workspaces = [], activeWorkspaceId, onSe
   async function handleLogout() {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      router.push("/login");
-      router.refresh();
-    } catch {
-      router.push("/login");
-    }
+    } catch {}
+    window.location.assign("/login");
   }
 
   // Listen for global toggle-sidebar shortcut (Ctrl+\ or [)

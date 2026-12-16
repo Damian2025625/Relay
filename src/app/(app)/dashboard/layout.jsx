@@ -12,6 +12,7 @@ import { ToastContainer } from "@/components/dashboard/Toast";
 import { useGlobalShortcuts } from "@/lib/useGlobalShortcuts";
 import { DashboardContext } from "./context";
 import { subscribeChannel, subscribePresence } from "@/lib/realtime-client";
+import { SkeletonShell } from "@/components/Skeleton";
 
 function ParamSync({ boards, activeBoardId, onSelectBoard }) {
   const searchParams = useSearchParams();
@@ -231,7 +232,9 @@ function DashboardInner({ user, workspaces, activeWorkspaceId, setActiveWorkspac
           <Suspense fallback={null}>
             <ParamSync boards={boards} activeBoardId={activeBoardId} onSelectBoard={selectBoard} />
           </Suspense>
-          <main className={focusMode ? "flex-1 overflow-hidden" : "flex-1 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom,0px))]"}>{children}</main>
+          <main className={focusMode ? "flex-1 overflow-hidden" : "flex-1 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom,0px))]"}>
+            {children}
+          </main>
         </div>
       </div>
 
@@ -352,11 +355,7 @@ export default function DashboardLayout({ children }) {
   }, [router]);
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-card">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-      </div>
-    );
+    return <SkeletonShell />;
   }
 
   return (

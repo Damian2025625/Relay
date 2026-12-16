@@ -16,6 +16,7 @@ import SettingsShell from "@/components/dashboard/SettingsShell";
 import { CustomDropdown } from "@/components/dashboard/NewTaskModal";
 import { ToastContainer } from "@/components/dashboard/Toast";
 import CustomFieldsManager from "@/components/dashboard/CustomFieldsManager";
+import { SkeletonForm } from "@/components/Skeleton";
 
 const EMOJIS = [
   "📌", "🚀", "🎯", "🛠️", "📦", "🧪", "🐛", "💡",
@@ -184,9 +185,7 @@ function BoardSettingsInner() {
   return (
     <SettingsShell subtitle="Emoji, name, description, duplicate, archive and delete.">
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-        </div>
+        <SkeletonForm />
       ) : list.length === 0 ? (
         <p className="py-20 text-center text-[14px] text-muted">No boards to configure yet.</p>
       ) : (
@@ -471,13 +470,7 @@ function BoardSettingsInner() {
 
 export default function BoardSettingsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex items-center justify-center py-20">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-        </div>
-      }
-    >
+    <Suspense fallback={<SkeletonForm />}>
       <BoardSettingsInner />
     </Suspense>
   );

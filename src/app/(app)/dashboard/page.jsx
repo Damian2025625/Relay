@@ -6,6 +6,7 @@ import { useDashboard } from "./context";
 import BoardView from "@/components/dashboard/BoardView";
 import NewProjectModal from "@/components/dashboard/NewProjectModal";
 import ImportProjectModal from "@/components/dashboard/ImportProjectModal";
+import { SkeletonBoard } from "@/components/Skeleton";
 
 export default function DashboardPage() {
   const { user, boards, activeBoardId, selectBoard, activeWorkspaceId, activeWorkspace, loadWorkspaces, focusMode, setFocusMode } = useDashboard();
@@ -108,19 +109,15 @@ export default function DashboardPage() {
   if (!activeBoardId) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+        <div className="w-full max-w-5xl px-6">
+          <SkeletonBoard />
+        </div>
       </div>
     );
   }
 
   return (
-    <Suspense
-      fallback={
-        <div className="flex h-full items-center justify-center">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-        </div>
-      }
-    >
+    <Suspense fallback={<SkeletonBoard />}>
       <BoardView
         key={activeBoardId}
         boardId={activeBoardId}

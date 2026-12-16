@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bell, Loader2, Check } from "lucide-react";
 import SettingsShell from "@/components/dashboard/SettingsShell";
 import { ToastContainer } from "@/components/dashboard/Toast";
+import { SkeletonForm } from "@/components/Skeleton";
 
 export default function NotificationSettingsPage() {
   const [events, setEvents] = useState([]);
@@ -55,9 +56,7 @@ export default function NotificationSettingsPage() {
   if (loading) {
     return (
       <SettingsShell subtitle="Choose what Relay tells you about.">
-        <div className="flex items-center justify-center py-16">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-        </div>
+        <SkeletonForm />
       </SettingsShell>
     );
   }

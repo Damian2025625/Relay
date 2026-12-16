@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Download, FileQuestion, Maximize2, Minimize2 } from "lucide-react";
+import { Skeleton } from "@/components/Skeleton";
 
 const TEXT_TYPES = ["text/", "application/json", "application/xml", "application/javascript"];
 const TEXT_EXTS = [".md", ".csv", ".log", ".yml", ".yaml", ".tsv", ".rtf"];
@@ -256,12 +257,21 @@ export default function FilePreviewModal({ open, task, attachment, onClose }) {
                     </a>
                   </div>
                 ) : (
-                  <p className="text-[13px] text-muted">Loading preview…</p>
+                  <div className="space-y-2 py-2">
+                    <Skeleton className="h-3.5 w-2/3" />
+                    <Skeleton className="h-3.5 w-full" />
+                    <Skeleton className="h-3.5 w-5/6" />
+                  </div>
                 ))}
               {isText && (
                 <div className={`${pane} overflow-auto${paneRounded} p-4`}>
                   {textLoading ? (
-                    <p className="text-[13px] text-muted">Loading preview…</p>
+                    <div className="space-y-2">
+                      <Skeleton className="h-3.5 w-1/2" />
+                      <Skeleton className="h-3.5 w-5/6" />
+                      <Skeleton className="h-3.5 w-2/3" />
+                      <Skeleton className="h-3.5 w-4/5" />
+                    </div>
                   ) : textError ? (
                     <p className="text-[13px] text-muted">Could not load preview.</p>
                   ) : (

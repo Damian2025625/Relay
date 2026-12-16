@@ -9,6 +9,7 @@ import ImportProjectModal from "@/components/dashboard/ImportProjectModal";
 import ExportProjectModal from "@/components/dashboard/ExportProjectModal";
 import { ToastContainer } from "@/components/dashboard/Toast";
 import { subscribeChannel } from "@/lib/realtime-client";
+import { SkeletonCards } from "@/components/Skeleton";
 
 function useWorkspaces() {
   const [workspaces, setWorkspaces] = useState([]);
@@ -195,8 +196,8 @@ export default function ProjectsPage() {
 
       {/* Content */}
       {loading ? (
-        <div className="flex flex-1 items-center justify-center">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+        <div className="mt-5">
+          <SkeletonCards />
         </div>
       ) : boards.length === 0 ? (
         <div className="flex flex-1 items-center justify-center">

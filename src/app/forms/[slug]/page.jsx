@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Loader2, CheckCircle2, Paperclip, X, FileText } from "lucide-react";
+import { CheckCircle2, Paperclip, X, FileText } from "lucide-react";
 import Dropdown from "@/components/dashboard/Dropdown";
+import { Skeleton } from "@/components/Skeleton";
 
 const PRIORITIES = [
   { value: "low", label: "Low", color: "#6B7280" },
@@ -14,15 +15,40 @@ const PRIORITIES = [
 
 export default function PublicFormPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-surface">
-          <Loader2 size={20} className="animate-spin text-muted" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PublicFormSkeleton />}>
       <PublicFormContent />
     </Suspense>
+  );
+}
+
+function PublicFormSkeleton() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-surface p-6">
+      <div className="w-full max-w-[520px] space-y-5">
+        <div className="space-y-2.5">
+          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+        </div>
+        <div className="rounded-xl border border-line bg-card p-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-5/6" />
+            </div>
+            <Skeleton className="h-10 w-32 rounded-lg" />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -163,11 +189,7 @@ function PublicFormContent() {
     "w-full rounded-lg border border-line bg-card px-3 py-2.5 text-[13px] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15";
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-surface">
-        <Loader2 size={20} className="animate-spin text-muted" />
-      </div>
-    );
+    return <PublicFormSkeleton />;
   }
 
   if (notFound || !form) {

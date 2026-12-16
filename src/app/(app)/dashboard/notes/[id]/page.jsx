@@ -7,6 +7,7 @@ import { subscribeChannel } from "@/lib/realtime-client";
 import { ToastContainer } from "@/components/dashboard/Toast";
 import RelayEditor, { RelayEditorReadonly } from "@/components/dashboard/RelayEditor";
 import { CustomDropdown, AssigneeDropdown } from "@/components/dashboard/NewTaskModal";
+import { SkeletonEditor } from "@/components/Skeleton";
 import { PRIORITIES } from "@/lib/priority";
 import {
   exportWord, exportHtml, exportMarkdown, exportPlainText,
@@ -300,11 +301,7 @@ export default function NoteEditorPage() {
   const isDirty = title !== savedTitle || content !== savedContent;
 
   if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-      </div>
-    );
+    return <SkeletonEditor />;
   }
 
   return (

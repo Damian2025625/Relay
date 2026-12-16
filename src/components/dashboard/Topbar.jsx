@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from "
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { Bell, Plus, Search, ChevronDown, CheckCheck, Loader2, Menu, Sun, Moon, Brain } from "lucide-react";
+import { Bell, Plus, Search, ChevronDown, CheckCheck, Menu, Sun, Moon, Brain } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import NewProjectModal from "./NewProjectModal";
 import NewTaskModal from "./NewTaskModal";
@@ -12,6 +12,7 @@ import AIChatModal from "./AIChatModal";
 import { subscribeChannel } from "@/lib/realtime-client";
 import { timeAgo, TYPE_META, describeNotification, notificationTarget } from "@/lib/notifications";
 import { toggleTheme, subscribeDark, getDarkSnapshot, getDarkServerSnapshot } from "@/lib/theme";
+import { Skeleton } from "@/components/Skeleton";
 
 export default function Topbar({ user, workspaceName, workspaceRole, boards = [], activeBoardId, activeWorkspaceId, onSelectBoard, onBoardsChange, presenceMembers = [], onOpenNav }) {
   const router = useRouter();
@@ -344,9 +345,16 @@ export default function Topbar({ user, workspaceName, workspaceRole, boards = []
 
                 <div className="max-h-[420px] overflow-y-auto">
                   {notifLoading ? (
-                    <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted">
-                      <Loader2 size={16} className="animate-spin" />
-                      Loading...
+                    <div className="divide-y divide-line">
+                      {Array.from({ length: 4 }).map((_, i) => (
+                        <div key={i} className="flex items-start gap-3 px-4 py-3.5">
+                          <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <Skeleton className="h-3.5 w-3/4" />
+                            <Skeleton className="h-3 w-1/3" />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   ) : notifications.length === 0 ? (
                     <div className="flex flex-col items-center gap-2 py-10 text-center">

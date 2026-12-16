@@ -3,9 +3,10 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Inbox, CheckCheck, Trash2, Loader2, Bell,
+  Inbox, CheckCheck, Trash2, Bell,
 } from "lucide-react";
 import { subscribeChannel } from "@/lib/realtime-client";
+import { SkeletonList } from "@/components/Skeleton";
 import { timeAgo, TYPE_META, describeNotification, notificationTarget } from "@/lib/notifications";
 
 export default function InboxPage() {
@@ -132,9 +133,8 @@ export default function InboxPage() {
 
         {/* List */}
         {loading ? (
-          <div className="mt-16 flex items-center justify-center gap-2 text-[13px] text-muted">
-            <Loader2 size={16} className="animate-spin" />
-            Loading...
+          <div className="mt-6">
+            <SkeletonList rows={6} />
           </div>
         ) : visible.length === 0 ? (
           <div className="mt-16 flex flex-col items-center gap-3 text-center">

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Loader2, Unlink, ChevronDown, Check, RefreshCw } from "lucide-react";
 import { CustomDropdown } from "@/components/dashboard/NewTaskModal";
+import { Skeleton } from "@/components/Skeleton";
 
 function GithubIcon({ size = 16, className = "" }) {
   return (
@@ -147,9 +148,17 @@ export default function GitHubConnect({ workspaceId, canManage }) {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 py-4 text-[13px] text-muted">
-        <Loader2 size={14} className="animate-spin" />
-        Loading...
+      <div className="mt-5 space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3.5">
+            <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-44" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+            <Skeleton className="h-8 w-24 shrink-0 rounded-lg" />
+          </div>
+        ))}
       </div>
     );
   }

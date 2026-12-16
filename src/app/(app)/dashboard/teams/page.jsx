@@ -8,6 +8,7 @@ import InviteModal from "@/components/dashboard/InviteModal";
 import { invitableRoles } from "@/lib/invite-roles";
 import { ToastContainer } from "@/components/dashboard/Toast";
 import { subscribeChannel } from "@/lib/realtime-client";
+import { SkeletonList } from "@/components/Skeleton";
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin", desc: "Can manage projects, members, and labels", icon: Shield },
@@ -244,8 +245,8 @@ export default function TeamsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+      <div className="h-full p-4 sm:p-6">
+        <SkeletonList rows={6} />
       </div>
     );
   }

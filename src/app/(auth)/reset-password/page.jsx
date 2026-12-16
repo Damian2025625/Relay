@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Lock, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Skeleton } from "@/components/Skeleton";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -190,8 +191,14 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-brand" />
+        <div className="mx-auto w-full max-w-[440px] space-y-4 px-6 py-12">
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="h-4 w-72" />
+          <div className="space-y-3 rounded-xl border border-line bg-card p-5">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </div>
         </div>
       }
     >

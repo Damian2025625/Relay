@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, Loader2, Pencil, X, Check, Type, Hash, List, Calendar } from "lucide-react";
 import { ToastContainer } from "@/components/dashboard/Toast";
+import { Skeleton } from "@/components/Skeleton";
 
 const TYPES = [
   { id: "text", label: "Text", icon: Type },
@@ -246,8 +247,17 @@ export default function CustomFieldsManager({ boardId, canEdit = true }) {
 
         {/* List */}
         {loading ? (
-          <div className="flex items-center justify-center py-10">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+          <div className="mt-5 space-y-2">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3">
+                <Skeleton className="h-7 w-7 shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-7 w-7 shrink-0 rounded-lg" />
+              </div>
+            ))}
           </div>
         ) : fields.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-muted">

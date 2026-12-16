@@ -65,6 +65,7 @@ function GanttChartIcon({ size = 14, className = "" }) {
   );
 }
 import { PRIORITIES, getPriority } from "@/lib/priority";
+import { SkeletonBoard } from "@/components/Skeleton";
 import { REPEAT_LABELS } from "@/lib/repeat-options";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -2958,11 +2959,7 @@ export default function BoardView({ boardId, workspaceId, workspaceRole, canCrea
   }
 
   if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-      </div>
-    );
+    return <SkeletonBoard />;
   }
 
   if (!board) {
